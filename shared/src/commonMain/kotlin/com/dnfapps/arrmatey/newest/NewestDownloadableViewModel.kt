@@ -1,0 +1,174 @@
+package com.dnfapps.arrmatey.newest
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.dnfapps.arrmatey.arr.service.ActivityQueueService
+import com.dnfapps.arrmatey.instances.repository.InstanceManager
+import com.dnfapps.arrmatey.instances.repository.ProwlarrInstanceRepository
+import com.dnfapps.arrmatey.instances.repository.SeerrInstanceRepository
+import com.dnfapps.networking.NetworkResult
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+
+class NewestDownloadableViewModel(
+    private val instanceManager: InstanceManager,
+    private val getNewestDownloadableUseCase: GetNewestDownloadableUseCase,
+    private val grabNewestReleaseUseCase: GrabNewestReleaseUseCase,
+    private val activityQueueService: ActivityQueueService,
+) : ViewModel() {
+    private val _moviesState = MutableStateFlow<NewestDownloadableState>(NewestDownloadableState.Initial)
+    val moviesState: StateFlow<NewestDownloadableState> = _moviesState.asStateFlow()
+
+    private val _tvState = MutableStateFlow<NewestDownloadableState>(NewestDownloadableState.Initial)
+    val tvState: StateFlow<NewestDownloadableState> = _tvState.asStateFlow()
+
+    /** Movies and TV together, newest upload first, for the Prowlarr tab's All list. */
+    val allState: StateFlow<NewestDownloadableState> = combine(_moviesState, _tvState) { movies, tv ->
+        NewestDownloadableState.merge(movies, tv)
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, NewestDownloadableState.Initial)
+
+    private val _hasProwlarr = MutableStateFlow(false)
+    val hasProwlarr: StateFlow<Boolean> = _hasProwlarr.asStateFlow()
+
+    private val _hasSeerr = MutableStateFlow(false)
+    val hasSeerr: StateFlow<Boolean> = _hasSeerr.asStateFlow()
+
+    /**
+     * Each loaded release's download status, by [NewestDownloadableItem.key], from Radarr
+     * and Sonarr's queues (refreshed by the Activity tab's polling, and once per load here)
+     * and their libraries.
+     */
+    val statuses: StateFlow<Map<String, NewestDownloadStatus>> = combine(
+        _moviesState,
+        _tvState,
+        activityQueueService.allActivityTasks,
+        instanceManager.observeAllArrLibraries(),
+    ) { movies, tv, queue, library ->
+        listOf(movies, tv)
+            .flatMap { (it as? NewestDownloadableState.Success)?.items.orEmpty() }
+            .associate { it.key to NewestStatusResolver.resolve(it, queue, library) }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
+
+    private val _grabbingKey = MutableStateFlow<String?>(null)
+
+    /** The release being grabbed, while "Download this release" runs. */
+    val grabbingKey: StateFlow<String?> = _grabbingKey.asStateFlow()
+
+    private val _grabResult = MutableStateFlow<Pair<String, GrabNewestResult>?>(null)
+
+    /** The last grab's result, by item key, until [clearGrabResult]. */
+    val grabResult: StateFlow<Pair<String, GrabNewestResult>?> = _grabResult.asStateFlow()
+
+    fun grab(item: NewestDownloadableItem) {
+        if (_grabbingKey.value != null) return
+        _grabbingKey.value = item.key
+        _grabResult.value = null
+        viewModelScope.launch {
+            val result = try {
+                grabNewestReleaseUseCase(item, prowlarr)
+            } catch (e: Exception) {
+                GrabNewestResult.Failed(e.message ?: "Something went wrong.")
+            }
+            _grabResult.value = item.key to result
+            _grabbingKey.value = null
+            activityQueueService.refreshActivity()
+        }
+    }
+
+    fun clearGrabResult() {
+        _grabResult.value = null
+    }
+
+    private val jobs = mutableMapOf<ReleaseKind, Job>()
+    private var prowlarr: ProwlarrInstanceRepository? = null
+    private var seerr: SeerrInstanceRepository? = null
+
+    init {
+        viewModelScope.launch {
+            combine(
+                instanceManager.getSelectedProwlarrRepository(),
+                instanceManager.getSelectedSeerrRepository(),
+            ) { prowlarrRepo, seerrRepo -> prowlarrRepo to seerrRepo }
+                .distinctUntilChanged()
+                .collectLatest { (prowlarrRepo, seerrRepo) ->
+                    prowlarr = prowlarrRepo
+                    seerr = seerrRepo
+                    _hasProwlarr.value = prowlarrRepo != null
+                    _hasSeerr.value = seerrRepo != null
+                    load()
+                }
+        }
+    }
+
+    /**
+     * Loads the lists if nothing has loaded yet, or the last load failed.
+     * Screens call this when they open, so a screen created before the
+     * instances were known still fetches on its own.
+     */
+    fun ensureLoaded() {
+        val idle = { state: NewestDownloadableState ->
+            state is NewestDownloadableState.Initial || state is NewestDownloadableState.Error
+        }
+        if (prowlarr != null && (idle(_moviesState.value) || idle(_tvState.value))) load()
+    }
+
+    fun refresh() {
+        viewModelScope.launch { load() }
+    }
+
+    private fun load() {
+        val prowlarrRepo = prowlarr
+        if (prowlarrRepo == null) {
+            jobs.values.forEach { it.cancel() }
+            jobs.clear()
+            _moviesState.value = NewestDownloadableState.Initial
+            _tvState.value = NewestDownloadableState.Initial
+            return
+        }
+        val seerrRepo = seerr
+        viewModelScope.launch { runCatching { activityQueueService.refreshActivity() } }
+        // Movies and TV are separate Prowlarr searches and run side by side.
+        // A new load replaces the one in flight instead of running a second slow search.
+        ReleaseKind.entries.forEach { kind ->
+            jobs[kind]?.cancel()
+            jobs[kind] = viewModelScope.launch { fetch(prowlarrRepo, seerrRepo, kind) }
+        }
+    }
+
+    private suspend fun fetch(
+        prowlarrRepo: ProwlarrInstanceRepository,
+        seerrRepo: SeerrInstanceRepository?,
+        kind: ReleaseKind,
+    ) {
+        if (stateFor(kind) !is NewestDownloadableState.Success) {
+            setState(kind, NewestDownloadableState.Loading)
+        }
+        getNewestDownloadableUseCase(prowlarrRepo, seerrRepo, kind).collect { result ->
+            when (result) {
+                is NetworkResult.Success -> setState(kind, NewestDownloadableState.Success(result.data))
+                is NetworkResult.Error -> setState(kind, NewestDownloadableState.Error(result.message ?: "Failed to load newest releases"))
+                is NetworkResult.Loading -> Unit
+            }
+        }
+    }
+
+    private fun stateFor(kind: ReleaseKind): NewestDownloadableState = when (kind) {
+        ReleaseKind.Movie -> _moviesState.value
+        ReleaseKind.Tv -> _tvState.value
+    }
+
+    private fun setState(kind: ReleaseKind, state: NewestDownloadableState) {
+        when (kind) {
+            ReleaseKind.Movie -> _moviesState.value = state
+            ReleaseKind.Tv -> _tvState.value = state
+        }
+    }
+}
