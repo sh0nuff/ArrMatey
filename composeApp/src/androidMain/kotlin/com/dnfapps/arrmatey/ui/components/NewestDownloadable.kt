@@ -3,15 +3,22 @@ package com.dnfapps.arrmatey.ui.components
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowUpward
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -28,11 +35,13 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import com.dnfapps.arrmatey.client.paging.PagedData
 import com.dnfapps.arrmatey.discover.model.SearchResult
+import com.dnfapps.arrmatey.newest.NewestDownloadStatus
 import com.dnfapps.arrmatey.newest.NewestDownloadableItem
 import com.dnfapps.arrmatey.newest.NewestDownloadableState
 import com.dnfapps.arrmatey.seerr.api.model.DiscoverResult
 import com.dnfapps.arrmatey.shared.*
 import com.dnfapps.arrmatey.shared.MR
+import com.dnfapps.arrmatey.ui.helpers.LocalFloatingBarBottomPadding
 import com.dnfapps.arrmatey.utils.mokoString
 import dev.icerock.moko.resources.StringResource
 
@@ -130,6 +139,8 @@ fun NewestDownloadableList(
     onItemClick: (DiscoverResult) -> Unit,
     onRefresh: () -> Unit,
     modifier: Modifier = Modifier,
+    statuses: Map<String, NewestDownloadStatus> = emptyMap(),
+    onItemActions: ((NewestDownloadableItem) -> Unit)? = null,
 ) {
     var isRefreshing by remember { mutableStateOf(false) }
     if (state !is NewestDownloadableState.Loading) isRefreshing = false
@@ -156,6 +167,13 @@ fun NewestDownloadableList(
                             text = mokoString(MR.strings.newest_downloadable_empty),
                             modifier = Modifier.align(Alignment.Center).padding(16.dp),
                         )
+                    } else if (onItemActions != null) {
+                        NewestReleaseRows(
+                            items = state.items,
+                            statuses = statuses,
+                            onItemClick = onItemClick,
+                            onItemActions = onItemActions,
+                        )
                     } else {
                         val results = remember(state.items) {
                             NewestDownloadableItem.asDiscoverResults(state.items, includeUnmatched = true)
@@ -170,6 +188,54 @@ fun NewestDownloadableList(
                             modifier = Modifier.fillMaxSize(),
                         )
                     }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * [SearchResultList]'s rows, each with the release's seeders, download status and a
+ * download button that opens the release's actions. Tapping the row opens the title.
+ */
+@Composable
+private fun NewestReleaseRows(
+    items: List<NewestDownloadableItem>,
+    statuses: Map<String, NewestDownloadStatus>,
+    onItemClick: (DiscoverResult) -> Unit,
+    onItemActions: (NewestDownloadableItem) -> Unit,
+) {
+    val rows = remember(items) { items.map { it to it.asDiscoverResult() }.distinctBy { (_, result) -> "${result.mediaType}_${result.id}" } }
+    val bottomPadding = LocalFloatingBarBottomPadding.current
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        verticalArrangement = Arrangement.spacedBy(18.dp),
+        contentPadding = PaddingValues(top = 12.dp, bottom = bottomPadding + 16.dp, start = 18.dp, end = 18.dp),
+    ) {
+        items(items = rows, key = { (item, _) -> item.key }) { (item, result) ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(modifier = Modifier.weight(1f)) {
+                    SearchResultItem(
+                        item = SearchResult.SeerrMediaResult(result),
+                        onItemClick = { if (!NewestDownloadableItem.isUnmatched(result)) onItemClick(result) },
+                    )
+                }
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    IconButton(onClick = { onItemActions(item) }) {
+                        Icon(Icons.Default.Download, contentDescription = mokoString(MR.strings.download_this_release))
+                    }
+                    item.release.seeders?.let { seeders ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                imageVector = Icons.Default.ArrowUpward,
+                                contentDescription = mokoString(MR.strings.seeders_count, seeders),
+                                modifier = Modifier.size(14.dp),
+                                tint = MaterialTheme.colorScheme.primary,
+                            )
+                            Text(text = seeders.toString(), style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                    NewestStatusBadge(statuses[item.key])
                 }
             }
         }

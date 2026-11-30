@@ -23,6 +23,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -38,12 +39,14 @@ import com.dnfapps.arrmatey.navigation.NavigationManager
 import com.dnfapps.arrmatey.navigation.Navigator
 import com.dnfapps.arrmatey.navigation.ProwlarrScreen
 import com.dnfapps.arrmatey.navigation.toDetails
+import com.dnfapps.arrmatey.newest.NewestDownloadableItem
 import com.dnfapps.arrmatey.newest.NewestDownloadableViewModel
 import com.dnfapps.arrmatey.seerr.api.model.DiscoverResult
 import com.dnfapps.arrmatey.seerr.api.model.RequestType
 import com.dnfapps.arrmatey.shared.*
 import com.dnfapps.arrmatey.shared.MR
 import com.dnfapps.arrmatey.ui.components.NewestDownloadableList
+import com.dnfapps.arrmatey.ui.components.NewestReleaseSheetHost
 import com.dnfapps.arrmatey.ui.components.appbar.FullScreenSearchAppBar
 import com.dnfapps.arrmatey.ui.components.navigation.BackButton
 import com.dnfapps.arrmatey.ui.components.navigation.NavigationDrawerButton
@@ -118,6 +121,8 @@ fun ProwlarrTab(
     val moviesState by newestViewModel.moviesState.collectAsStateWithLifecycle()
     val tvState by newestViewModel.tvState.collectAsStateWithLifecycle()
     var selectedTab by rememberSaveable { mutableStateOf(ProwlarrTabSegment.All) }
+    val statuses by newestViewModel.statuses.collectAsStateWithLifecycle()
+    var actionsItem by remember { mutableStateOf<NewestDownloadableItem?>(null) }
 
     val openDetails: (DiscoverResult) -> Unit = { onOpenDetails(it.id, it.mediaType) }
 
@@ -185,9 +190,18 @@ fun ProwlarrTab(
                 onItemClick = openDetails,
                 onRefresh = { newestViewModel.refresh() },
                 modifier = Modifier.fillMaxSize(),
+                statuses = statuses,
+                onItemActions = { actionsItem = it },
             )
         }
     }
+
+    NewestReleaseSheetHost(
+        viewModel = newestViewModel,
+        item = actionsItem,
+        onDismiss = { actionsItem = null },
+        onOpenDetails = { item -> item.match?.let(openDetails) },
+    )
 }
 
 /** Prowlarr's indexers, opened from the Prowlarr tab's top bar. */
