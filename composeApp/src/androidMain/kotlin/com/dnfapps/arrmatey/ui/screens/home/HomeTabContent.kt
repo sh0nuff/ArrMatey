@@ -1,8 +1,8 @@
 package com.dnfapps.arrmatey.ui.screens.home
 
-import androidx.compose.material3.windowsizeclass.WindowSizeClass
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
+import androidx.window.core.layout.WindowSizeClass
 import com.dnfapps.arrmatey.compose.TabItem
 import com.dnfapps.arrmatey.instances.model.InstanceType
 import com.dnfapps.arrmatey.ui.screens.CustomWebpageViewerScreen
@@ -15,7 +15,7 @@ import com.dnfapps.arrmatey.ui.tabs.DiscoverTab
 import com.dnfapps.arrmatey.ui.tabs.DownloadsTab
 import com.dnfapps.arrmatey.ui.tabs.MediaLibraryTab
 import com.dnfapps.arrmatey.ui.tabs.MonitoringTab
-import com.dnfapps.arrmatey.ui.tabs.ProwlarrTab
+import com.dnfapps.arrmatey.ui.tabs.ProwlarrTabHost
 import com.dnfapps.arrmatey.ui.tabs.SeerrTab
 import com.dnfapps.arrmatey.ui.tabs.SettingsTabNavHost
 import com.dnfapps.arrmatey.ui.tabs.UnifiedLibraryTab
@@ -56,11 +56,11 @@ fun StandardTabContent(
         TabItem.Standard.AUDIOBOOKS -> ArrTab(tab.associatedType ?: InstanceType.Listenarr, windowSizeClass, wideRailIsVisible, tab.associatedTypes)
         TabItem.Standard.COMICS -> ArrTab(tab.associatedType ?: InstanceType.Kapowarr, windowSizeClass, wideRailIsVisible, tab.associatedTypes)
         TabItem.Standard.ACTIVITY -> ActivityTab(wideRailIsVisible)
-        TabItem.Standard.DOWNLOADS -> DownloadsTab(wideRailIsVisible)
+        TabItem.Standard.DOWNLOADS -> DownloadsTab(wideRailIsVisible = wideRailIsVisible, windowSizeClass = windowSizeClass)
         TabItem.Standard.CALENDAR -> CalendarTab(windowSizeClass, wideRailIsVisible)
         TabItem.Standard.REQUESTS -> SeerrTab(windowSizeClass, wideRailIsVisible)
-        TabItem.Standard.PROWLARR -> ProwlarrTab(wideRailIsVisible)
-        TabItem.Standard.DASHBOARD -> DashboardTab(windowSizeClass)
+        TabItem.Standard.PROWLARR -> ProwlarrTabHost(windowSizeClass, wideRailIsVisible)
+        TabItem.Standard.DASHBOARD -> DashboardTab(windowSizeClass, wideRailIsVisible)
         TabItem.Standard.BAZARR -> BazarrTab(windowSizeClass, wideRailIsVisible)
         TabItem.Standard.DISCOVER -> DiscoverTab(windowSizeClass, wideRailIsVisible)
         TabItem.Standard.MONITORING -> MonitoringTab(windowSizeClass, wideRailIsVisible)

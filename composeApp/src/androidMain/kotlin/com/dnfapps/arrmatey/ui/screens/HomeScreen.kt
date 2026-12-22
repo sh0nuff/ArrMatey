@@ -13,8 +13,6 @@ import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.rememberDrawerState
-import androidx.compose.material3.windowsizeclass.WindowSizeClass
-import androidx.compose.material3.windowsizeclass.WindowWidthSizeClass
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -26,9 +24,10 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.window.core.layout.WindowSizeClass
 import com.dnfapps.arrmatey.arr.viewmodel.ActivityQueueViewModel
 import com.dnfapps.arrmatey.compose.TabItem
 import com.dnfapps.arrmatey.compose.TabManager
@@ -40,8 +39,12 @@ import com.dnfapps.arrmatey.navigation.NavigationManager
 import com.dnfapps.arrmatey.ui.components.appbar.FloatingBarActionState
 import com.dnfapps.arrmatey.ui.components.appbar.LocalFloatingBarActionState
 import com.dnfapps.arrmatey.ui.components.navigation.DoubleBackToExit
+import com.dnfapps.arrmatey.ui.helpers.FoldablePosture
 import com.dnfapps.arrmatey.ui.helpers.LocalFloatingBarBottomPadding
 import com.dnfapps.arrmatey.ui.helpers.LocalFloatingBarVisible
+import com.dnfapps.arrmatey.ui.helpers.LocalFoldablePosture
+import com.dnfapps.arrmatey.ui.helpers.globalKeyboardShortcuts
+import com.dnfapps.arrmatey.ui.helpers.shouldUseNavigationRail
 import com.dnfapps.arrmatey.ui.screens.home.HomeBottomNavBar
 import com.dnfapps.arrmatey.ui.screens.home.HomeDrawerContent
 import com.dnfapps.arrmatey.ui.screens.home.HomeFloatingNavBar
@@ -58,6 +61,7 @@ import org.koin.compose.viewmodel.koinViewModel
 @Composable
 fun HomeScreen(
     windowSizeClass: WindowSizeClass,
+    posture: FoldablePosture = FoldablePosture.Normal,
     navigationManager: NavigationManager = koinInject(),
     preferencesStore: PreferencesStore = koinInject(),
     activityQueue: ActivityQueueViewModel = koinViewModel(),
@@ -131,8 +135,8 @@ fun HomeScreen(
         closeOverlayInstead = overlayTab != null && !overlayTabBackOpensDrawer,
     )
 
-    val isExpanded = windowSizeClass.widthSizeClass == WindowWidthSizeClass.Expanded
-    val floatingBarIsVisible = !isExpanded && useFloatingNavigationBar && overlayTab == null && visibleTabs.size > 1
+    val useNavigationRail = windowSizeClass.shouldUseNavigationRail
+    val floatingBarIsVisible = !useNavigationRail && useFloatingNavigationBar && overlayTab == null && visibleTabs.size > 1
     var floatingBarHeight by remember { mutableIntStateOf(0) }
     val floatingBarBottomPadding =
         if (floatingBarIsVisible) {
@@ -150,6 +154,7 @@ fun HomeScreen(
         LocalFloatingBarBottomPadding provides floatingBarBottomPadding,
         LocalFloatingBarActionState provides floatingBarActionState,
         LocalFloatingBarVisible provides floatingBarIsVisible,
+        LocalFoldablePosture provides posture,
     ) {
         val mainContent = @Composable {
             HomeMainContent(
@@ -157,7 +162,7 @@ fun HomeScreen(
                 visibleTabs = visibleTabs,
                 pagerState = pagerState,
                 windowSizeClass = windowSizeClass,
-                isExpanded = isExpanded,
+                useNavigationRail = useNavigationRail,
             )
         }
 
@@ -166,6 +171,25 @@ fun HomeScreen(
         val drawerGesturesEnabled by navigationManager.drawerGesturesEnabled.collectAsStateWithLifecycle()
 
         ModalNavigationDrawer(
+            modifier =
+            Modifier.globalKeyboardShortcuts(
+                onOpenSettings = {
+                    scope.launch { navigationManager.openOverlay(TabItem.Settings) }
+                },
+                onEscape = {
+                    if (overlayTab != null) {
+                        navigationManager.closeOverlay()
+                        true
+                    } else {
+                        false
+                    }
+                },
+                onSelectTabByIndex = { index ->
+                    if (index in visibleTabs.indices) {
+                        navigationManager.setSelectedTab(visibleTabs[index])
+                    }
+                },
+            ),
             gesturesEnabled =
             drawerGesturesEnabled &&
                 isRootScreen &&
@@ -204,7 +228,7 @@ fun HomeScreen(
                 }
             },
         ) {
-            if (isExpanded) {
+            if (useNavigationRail) {
                 Row(modifier = Modifier.fillMaxSize()) {
                     if (overlayTab == null && visibleTabs.size > 1) {
                         HomeNavigationRail(
@@ -235,8 +259,8 @@ fun HomeScreen(
                             onSelectTab = { navigationManager.setSelectedTab(it) },
                             onLongPressTab = { showReorderSheet = true },
                             modifier =
-                            Modifier.align(Alignment.BottomCenter).onGloballyPositioned {
-                                floatingBarHeight = it.size.height
+                            Modifier.align(Alignment.BottomCenter).onSizeChanged {
+                                floatingBarHeight = it.height
                             },
                         )
                     }

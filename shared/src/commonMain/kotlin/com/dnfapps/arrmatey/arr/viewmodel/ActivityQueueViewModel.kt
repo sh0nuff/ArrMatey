@@ -244,7 +244,8 @@ class ActivityQueueViewModel(
                     when (hist) {
                         is SonarrHistoryItem -> {
                             val rawSeries = hist.series ?: (library[hist.seriesId] as? ArrSeries)
-                            val series = if (repoInstance != null) rawSeries?.withLocalImages(repoInstance) else rawSeries
+                            val sonarrApiBase = (repo as? com.dnfapps.arrmatey.instances.repository.SonarrRepository)?.sonarrClient?.apiVersion?.apiBase
+                            val series = if (repoInstance != null) rawSeries?.withLocalImages(repoInstance, sonarrApiBase) else rawSeries
                             val episode = hist.episode
                             val epLabel = episode?.seasonEpLabel
                             val epTitle = episode?.title
@@ -834,13 +835,13 @@ class ActivityQueueViewModel(
     fun getQueueItemForEpisode(episode: Episode): SonarrQueueItem? {
         val tasks = activityTasks.value.filterIsInstance<SonarrQueueItem>()
 
-        val episodeMatch = tasks.firstOrNull { it.calcEpisodeId == episode.id }
+        val episodeMatch = tasks.firstOrNull { it.effectiveEpisodeIds.contains(episode.id) || it.calcEpisodeId == episode.id }
         if (episodeMatch != null) return episodeMatch
 
         return tasks.firstOrNull {
             it.calcSeriesId == episode.seriesId &&
-                it.seasonNumber == episode.seasonNumber &&
-                it.calcEpisodeId == null
+                (it.seasons.any { s -> s.seasonNumber == episode.seasonNumber } || it.primarySeasonNumber == episode.seasonNumber) &&
+                it.effectiveEpisodeIds.isEmpty()
         }
     }
 

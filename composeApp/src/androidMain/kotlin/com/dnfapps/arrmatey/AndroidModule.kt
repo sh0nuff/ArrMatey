@@ -12,12 +12,14 @@ import com.dnfapps.arrmatey.navigation.CalendarTabNavigator
 import com.dnfapps.arrmatey.navigation.ComicsTabNavigator
 import com.dnfapps.arrmatey.navigation.DashboardTabNavigator
 import com.dnfapps.arrmatey.navigation.DiscoverTabNavigator
+import com.dnfapps.arrmatey.navigation.DownloadsTabNavigator
 import com.dnfapps.arrmatey.navigation.LibraryTabNavigator
 import com.dnfapps.arrmatey.navigation.MediaServerLibraryTabNavigator
 import com.dnfapps.arrmatey.navigation.MoviesTabNavigator
 import com.dnfapps.arrmatey.navigation.MusicTabNavigator
 import com.dnfapps.arrmatey.navigation.NavigationManager
 import com.dnfapps.arrmatey.navigation.Navigator
+import com.dnfapps.arrmatey.navigation.ProwlarrTabNavigator
 import com.dnfapps.arrmatey.navigation.RequestsTabNavigator
 import com.dnfapps.arrmatey.navigation.SeriesTabNavigator
 import com.dnfapps.arrmatey.navigation.SettingsTabNavigator
@@ -50,10 +52,12 @@ val androidModule =
         single { AudiobooksTabNavigator() }
         single { DashboardTabNavigator() }
         single { BazarrTabNavigator() }
+        single { ProwlarrTabNavigator() }
         single { TracearrTabNavigator() }
         single { ComicsTabNavigator() }
         single { ActivityTabNavigator() }
         single { MediaServerLibraryTabNavigator() }
+        single { DownloadsTabNavigator() }
 
         // Navigation Manager
         single {
@@ -72,8 +76,10 @@ val androidModule =
                     TabItem.Standard.COMICS to get<ComicsTabNavigator>(),
                     TabItem.Standard.DASHBOARD to get<DashboardTabNavigator>(),
                     TabItem.Standard.BAZARR to get<BazarrTabNavigator>(),
+                    TabItem.Standard.PROWLARR to get<ProwlarrTabNavigator>(),
                     TabItem.Standard.MONITORING to get<TracearrTabNavigator>(),
                     TabItem.Standard.MEDIA_LIBRARY to get<MediaServerLibraryTabNavigator>(),
+                    TabItem.Standard.DOWNLOADS to get<DownloadsTabNavigator>(),
                     TabItem.Settings to get<SettingsTabNavigator>(),
                 )
             NavigationManager(
@@ -86,6 +92,7 @@ val androidModule =
                 dashboard = get(),
                 bazarr = get(),
                 tracearr = get(),
+                downloads = get(),
                 appState = get(),
                 tabManager = get(),
                 instanceRepository = get(),
@@ -96,7 +103,7 @@ val androidModule =
 
         // Others
         single<ImageLoader> {
-            ArrImageLoader(get(), get())
+            ArrImageLoader(get(), get(), get(), get(), get())
                 .imageLoader
         }
 

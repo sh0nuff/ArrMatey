@@ -6,7 +6,6 @@ import android.content.Context
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -17,6 +16,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -44,6 +44,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ElevatedFilterChip
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -58,11 +59,13 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -76,6 +79,7 @@ import com.dnfapps.arrmatey.instances.model.HeaderRestrictionType
 import com.dnfapps.arrmatey.instances.model.InstanceHeader
 import com.dnfapps.arrmatey.instances.model.InstanceType
 import com.dnfapps.arrmatey.instances.model.SeerrAuthType
+import com.dnfapps.arrmatey.instances.model.TlsTrustMode
 import com.dnfapps.arrmatey.instances.state.AddInstanceUiState
 import com.dnfapps.arrmatey.isDebug
 import com.dnfapps.arrmatey.permissions.rememberLocationPermissionHandler
@@ -86,6 +90,7 @@ import com.dnfapps.arrmatey.ui.components.AMOutlinedTextField
 import com.dnfapps.arrmatey.ui.components.DropdownPicker
 import com.dnfapps.arrmatey.ui.components.LabelledCheckbox
 import com.dnfapps.arrmatey.ui.components.LabelledSwitch
+import com.dnfapps.arrmatey.ui.components.SecurityTlsArea
 import com.dnfapps.arrmatey.utils.MokoStrings
 import com.dnfapps.arrmatey.utils.getNetworkUtils
 import com.dnfapps.arrmatey.utils.isValidUrl
@@ -120,13 +125,15 @@ fun ArrConfigurationScreen(
     onStartPlexSignIn: ((onOpenUrl: (String) -> Unit) -> Unit)? = null,
     onCancelPlexSignIn: (() -> Unit)? = null,
     onClearAuthSession: (() -> Unit)? = null,
+    onTlsTrustModeChanged: (TlsTrustMode) -> Unit = {},
+    onCustomCaCertificateChanged: (String?) -> Unit = {},
 ) {
     val context = LocalContext.current
 
-    var localEmail by remember { mutableStateOf("") }
-    var localPassword by remember { mutableStateOf("") }
-    var jellyfinUsername by remember { mutableStateOf("") }
-    var jellyfinPassword by remember { mutableStateOf("") }
+    var localEmail by rememberSaveable { mutableStateOf("") }
+    var localPassword by rememberSaveable { mutableStateOf("") }
+    var jellyfinUsername by rememberSaveable { mutableStateOf("") }
+    var jellyfinPassword by rememberSaveable { mutableStateOf("") }
 
     val apiEndpoint = uiState.apiEndpoint
     val apiKey = uiState.apiKey
@@ -201,8 +208,8 @@ fun ArrConfigurationScreen(
             value = apiEndpoint,
             onValueChange = onApiEndpointChanged,
             modifier = Modifier.fillMaxWidth(),
-            placeholder = mokoString(MR.strings.host_placeholder) + "${instanceType.defaultPort}",
-            description = mokoString(MR.strings.host_description, instanceType.name),
+            placeholder = mokoString(MR.strings.host_placeholder, instanceType.defaultPort),
+            description = mokoString(MR.strings.host_description, instanceType.name, instanceType.defaultPort),
             singleLine = true,
             isError = endpointError || hasUrlConflict,
             errorMessage =
@@ -258,12 +265,15 @@ fun ArrConfigurationScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                     modifier =
-                    Modifier.clickable(
-                        enabled = enabled,
-                    ) {
-                        val fullUrl = "${uiState.apiEndpoint}/$getApiKey"
-                        context.openLink(fullUrl)
-                    },
+                    Modifier
+                        .defaultMinSize(minHeight = 48.dp)
+                        .clickable(
+                            enabled = enabled,
+                            role = Role.Button,
+                        ) {
+                            val fullUrl = "${uiState.apiEndpoint}/$getApiKey"
+                            context.openLink(fullUrl)
+                        },
                 ) {
                     Text(
                         text = mokoString(MR.strings.api_key_in_browser),
@@ -616,6 +626,13 @@ fun ArrConfigurationScreen(
             headers = headers,
             onHeadersChanged = onHeadersChanged,
         )
+
+        SecurityTlsArea(
+            tlsTrustMode = uiState.tlsTrustMode,
+            customCaCertificate = uiState.customCaCertificate,
+            onTlsTrustModeChanged = onTlsTrustModeChanged,
+            onCustomCaCertificateChanged = onCustomCaCertificateChanged,
+        )
     }
 }
 
@@ -677,7 +694,7 @@ private fun HeadersEditor(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun HeaderItem(
     localNetworkConfigured: Boolean,
@@ -729,7 +746,7 @@ private fun HeaderItem(
             var expanded by remember { mutableStateOf(false) }
             val iconRotation by animateFloatAsState(
                 targetValue = if (expanded) 180f else 0f,
-                animationSpec = tween(durationMillis = 200),
+                animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
                 label = "iconRotation",
             )
 
@@ -757,7 +774,7 @@ private fun HeaderItem(
                     Icon(
                         imageVector = Icons.Default.ExpandCircleDown,
                         contentDescription = null,
-                        modifier = Modifier.rotate(iconRotation),
+                        modifier = Modifier.graphicsLayer { rotationZ = iconRotation },
                     )
                 }
 

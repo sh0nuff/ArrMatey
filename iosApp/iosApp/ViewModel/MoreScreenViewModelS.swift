@@ -25,6 +25,7 @@ class MoreScreenViewModelS: ObservableObject {
     @Published private(set) var useColoredActivityCards: Bool = false
     @Published private(set) var useColoredCalendarCards: Bool = false
     @Published private(set) var startOfWeekMonday: Bool = false
+    @Published private(set) var calendarFocusYesterday: Bool = false
     @Published private(set) var searchShowBanners: Bool = true
     @Published private(set) var searchShowInstanceIndicatorShadow: Bool = true
     @Published private(set) var unifiedLibrarySearchAllInstances: Bool = true
@@ -32,6 +33,7 @@ class MoreScreenViewModelS: ObservableObject {
     @Published private(set) var combineSeerrArrMedia: Bool = true
     @Published private(set) var bazarrDetailsIntegration: Bool = true
     @Published private(set) var tracearrDetailsIntegration: Bool = true
+    @Published private(set) var trustUserCertificates: Bool = false
     @Published private(set) var discoverSectionPreferences = DiscoverSectionPreferences()
     @Published private(set) var hasSeerr: Bool = false
     @Published private(set) var hasArr: Bool = false
@@ -67,6 +69,9 @@ class MoreScreenViewModelS: ObservableObject {
         viewModel.startOfWeekMonday.observeAsync(on: self) { owner, val in
             owner.startOfWeekMonday = val.boolValue
         }
+        viewModel.calendarFocusYesterday.observeAsync(on: self) { owner, val in
+            owner.calendarFocusYesterday = val.boolValue
+        }
         viewModel.searchShowBanners.observeAsync(on: self) { owner, show in
             owner.searchShowBanners = show.boolValue
         }
@@ -81,6 +86,9 @@ class MoreScreenViewModelS: ObservableObject {
         }
         viewModel.tracearrDetailsIntegration.observeAsync(on: self) { owner, enabled in
             owner.tracearrDetailsIntegration = enabled.boolValue
+        }
+        viewModel.trustUserCertificates.observeAsync(on: self) { owner, trust in
+            owner.trustUserCertificates = trust.boolValue
         }
         viewModel.hasSeerr.observeAsync(on: self) { owner, has in
             owner.hasSeerr = has.boolValue
@@ -121,6 +129,10 @@ class MoreScreenViewModelS: ObservableObject {
         viewModel.toggleStartOfWeekMonday()
     }
 
+    func toggleCalendarFocusYesterday() {
+        viewModel.toggleCalendarFocusYesterday()
+    }
+
     func toggleSearchShowBanners() {
         viewModel.toggleSearchShowBanners()
     }
@@ -139,6 +151,14 @@ class MoreScreenViewModelS: ObservableObject {
 
     func toggleTracearrDetailsIntegration() {
         viewModel.toggleTracearrDetailsIntegration()
+    }
+
+    func setTrustUserCertificates(_ value: Bool) {
+        viewModel.setTrustUserCertificates(value: value)
+    }
+
+    func toggleTrustUserCertificates() {
+        viewModel.toggleTrustUserCertificates()
     }
 
     func updateDiscoverSectionPreferences(_ prefs: DiscoverSectionPreferences) {

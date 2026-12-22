@@ -6,6 +6,8 @@ import com.dnfapps.arrmatey.arr.state.ContentFilter
 import com.dnfapps.arrmatey.compose.DashboardCards
 import com.dnfapps.arrmatey.compose.utils.SortBy
 import com.dnfapps.arrmatey.compose.utils.SortOrder
+import com.dnfapps.arrmatey.downloadclient.model.DownloadGroupByMode
+import com.dnfapps.arrmatey.downloadclient.model.DownloadLayoutMode
 import com.dnfapps.arrmatey.model.AppTheme
 import com.dnfapps.arrmatey.model.SmartAddSeerrAction
 
@@ -22,6 +24,7 @@ object PreferenceDefaults {
     const val START_OF_WEEK_MONDAY: Boolean = false
     const val SEARCH_SHOW_BANNERS: Boolean = true
     const val DUAL_PANEL_SUPPORT: Boolean = true
+    const val SWIPE_SENSITIVITY: Float = 0.60f
 
     // Info Cards
     const val SHOW_INFO_CARD: Boolean = true
@@ -35,10 +38,13 @@ object PreferenceDefaults {
     const val CALENDAR_MONITOR_ONLY: Boolean = false
     const val CALENDAR_PREMIERS_ONLY: Boolean = false
     const val CALENDAR_FINALES_ONLY: Boolean = false
+    const val CALENDAR_FOCUS_YESTERDAY: Boolean = false
 
     // Download Client
     val DOWNLOAD_CLIENT_SORT_BY: SortBy = SortBy.Title
     val DOWNLOAD_CLIENT_SORT_ORDER: SortOrder = SortOrder.Asc
+    val DOWNLOAD_CLIENT_LAYOUT_MODE: DownloadLayoutMode = DownloadLayoutMode.STANDARD
+    val DOWNLOAD_CLIENT_GROUP_BY_MODE: DownloadGroupByMode = DownloadGroupByMode.NONE
     const val DOWNLOAD_DELETE_FILES: Boolean = false
 
     // Queue Item Removal
@@ -59,6 +65,7 @@ object PreferenceDefaults {
     const val UNIFIED_LIBRARY_SEARCH_ALL_INSTANCES: Boolean = true
 
     // System & Onboarding
+    const val TRUST_USER_CERTIFICATES: Boolean = false
     const val IS_FIRST_LAUNCH: Boolean = true
     const val CREDENTIALS_MIGRATED: Boolean = false
     const val LOCAL_NETWORK_NOTICE_SEEN: Boolean = false

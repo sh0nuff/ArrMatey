@@ -41,7 +41,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -72,6 +71,7 @@ import com.dnfapps.arrmatey.instances.model.InstanceType
 import com.dnfapps.arrmatey.shared.*
 import com.dnfapps.arrmatey.shared.MR
 import com.dnfapps.arrmatey.ui.components.ArrAppBarWithSearch
+import com.dnfapps.arrmatey.ui.components.ArrPullToRefreshBox
 import com.dnfapps.arrmatey.ui.components.BannerView
 import com.dnfapps.arrmatey.ui.components.BasePosterItem
 import com.dnfapps.arrmatey.ui.components.ContainerCard
@@ -201,9 +201,7 @@ fun BazarrScreen(
                 ) {
                     when (val state = uiState) {
                         is BazarrLibrary.Initial, is BazarrLibrary.Loading -> {
-                            LoadingIndicator(
-                                modifier = Modifier.size(96.dp),
-                            )
+                            LoadingIndicator()
                         }
 
                         is BazarrLibrary.Error -> {
@@ -215,8 +213,9 @@ fun BazarrScreen(
                         }
 
                         is BazarrLibrary.Success -> {
-                            PullToRefreshBox(
-                                isRefreshing = false,
+                            val isRefreshing by viewModel.isRefreshing.collectAsStateWithLifecycle()
+                            ArrPullToRefreshBox(
+                                isRefreshing = isRefreshing,
                                 onRefresh = viewModel::refresh,
                                 modifier = Modifier.fillMaxSize(),
                             ) {
@@ -341,7 +340,11 @@ private fun <T> WantedList(
         ),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        items(items, key = { key(it) }) { item ->
+        items(
+            items = items,
+            key = { key(it) },
+            contentType = { "bazarr_missing_item" },
+        ) { item ->
             ContainerCard(
                 shape = MaterialTheme.shapes.medium,
                 modifier = Modifier.fillMaxWidth(),
@@ -392,7 +395,11 @@ private fun ProvidersContent(
             ),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            items(providers, key = { it.name }) { provider ->
+            items(
+                items = providers,
+                key = { it.name },
+                contentType = { "bazarr_provider" },
+            ) { provider ->
                 ProviderRow(provider)
             }
         }
@@ -451,7 +458,11 @@ private fun BazarrSeriesList(
         ),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        items(series) { item ->
+        items(
+            items = series,
+            key = { it.serviceId },
+            contentType = { "bazarr_series" },
+        ) { item ->
             BazarrItem(
                 title = item.title,
                 year = item.year,
@@ -493,7 +504,11 @@ private fun BazarrMoviesList(
         ),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        items(movies) { item ->
+        items(
+            items = movies,
+            key = { it.serviceId },
+            contentType = { "bazarr_movie" },
+        ) { item ->
             BazarrItem(
                 title = item.title,
                 year = item.year,

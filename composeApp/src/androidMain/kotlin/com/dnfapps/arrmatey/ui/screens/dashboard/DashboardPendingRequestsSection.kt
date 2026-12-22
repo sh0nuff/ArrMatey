@@ -1,9 +1,7 @@
 package com.dnfapps.arrmatey.ui.screens.dashboard
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -80,7 +78,6 @@ fun DashboardPendingRequestsSection(
         CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         ),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
     ) {
         Column(
             modifier = Modifier.padding(vertical = 16.dp),
@@ -120,7 +117,11 @@ fun DashboardPendingRequestsSection(
                     contentPadding = PaddingValues(horizontal = 16.dp),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    items(RequestState.entries) { filterState ->
+                    items(
+                        items = RequestState.entries,
+                        key = { it.name },
+                        contentType = { "request_state_chip" },
+                    ) { filterState ->
                         FilterChip(
                             selected = selectedFilter == filterState,
                             onClick = { selectedFilter = filterState },
@@ -145,7 +146,11 @@ fun DashboardPendingRequestsSection(
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                         contentPadding = PaddingValues(horizontal = 16.dp),
                     ) {
-                        items(filteredRequests, key = { it.request.id }) { item ->
+                        items(
+                            items = filteredRequests,
+                            key = { it.request.id },
+                            contentType = { "compact_request_card" },
+                        ) { item ->
                             CompactRequestCard(
                                 mediaPackage = item,
                                 onClick = { if (enabled) onRequestClick(item) },
@@ -168,16 +173,13 @@ private fun CompactRequestCard(
     val details = mediaPackage.details
 
     Card(
-        modifier =
-        Modifier
-            .width(280.dp)
-            .clickable(onClick = onClick),
+        onClick = onClick,
+        modifier = Modifier.width(280.dp),
         shape = MaterialTheme.shapes.large,
         colors =
         CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
         ),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)),
     ) {
         Column(
             modifier = Modifier.padding(12.dp),

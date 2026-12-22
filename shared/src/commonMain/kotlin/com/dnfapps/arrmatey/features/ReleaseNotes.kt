@@ -115,6 +115,37 @@ object ReleaseNotes {
                 title = MR.strings.v18_title,
                 androidContentFile = MR.files.release_1_0_0_txt,
             ),
+            FeatureUpdate(
+                buildCode = 21,
+                version = "1.1.0",
+                title = MR.strings.v19_title,
+                androidContentFile = MR.files.release_1_1_0_txt,
+            ),
+            FeatureUpdate(
+                buildCode = 22,
+                version = "1.2.0",
+                title = MR.strings.v20_title,
+                androidContentFile = MR.files.release_1_2_0_txt,
+            ),
+            FeatureUpdate(
+                buildCode = 23,
+                version = "1.2.1",
+                title = MR.strings.v21_title,
+                androidContentFile = MR.files.release_1_2_1_txt,
+            ),
+            FeatureUpdate(
+                buildCode = 24,
+                version = "1.2.2",
+                title = MR.strings.v22_title,
+                androidContentFile = MR.files.release_1_2_2_txt,
+            ),
+            FeatureUpdate(
+                buildCode = 25,
+                version = "1.2.3",
+                title = MR.strings.v23_title,
+                androidContentFile = MR.files.release_1_2_3_txt,
+                iosContentFile = MR.files.release_1_2_3_ios_txt,
+            ),
         ).sortedByDescending { it.buildCode }
 
     val latestUpdate = updates.maxBy { it.buildCode }

@@ -10,9 +10,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -76,6 +79,7 @@ import com.dnfapps.arrmatey.ui.components.AMOutlinedTextField
 import com.dnfapps.arrmatey.ui.components.DropdownPicker
 import com.dnfapps.arrmatey.ui.components.LabelledCheckbox
 import com.dnfapps.arrmatey.ui.components.LabelledSwitch
+import com.dnfapps.arrmatey.ui.components.SecurityTlsArea
 import com.dnfapps.arrmatey.ui.components.navigation.BackButton
 import com.dnfapps.arrmatey.utils.MokoStrings
 import com.dnfapps.arrmatey.utils.getNetworkUtils
@@ -103,19 +107,19 @@ fun AddEditDownloadClientScreen(
     var confirmDelete by remember { mutableStateOf(false) }
     var conflictFields by remember { mutableStateOf<List<DownloadClientConflictField>>(emptyList()) }
 
-    // Add mode reuses one ViewModel (key = null), so clear the last attempt on each new visit. rememberSaveable
-    // keeps a config change (rotation, fold/unfold) from wiping a half-filled form.
-    var formCleared by rememberSaveable { mutableStateOf(false) }
+    // Keep unsaved form fields across rotation and navigating away; clear only on save or Clear button.
     LaunchedEffect(Unit) {
-        if (clientId == null && !formCleared) viewModel.reset()
-        formCleared = true
         viewModel.resetMutationState()
     }
 
     LaunchedEffect(uiState.mutationState) {
         when (val state = uiState.mutationState) {
             is DownloadClientMutationState.Success -> {
-                viewModel.resetMutationState()
+                if (clientId == null) {
+                    viewModel.reset()
+                } else {
+                    viewModel.resetMutationState()
+                }
                 onBack()
             }
             is DownloadClientMutationState.Conflict -> {
@@ -166,8 +170,15 @@ fun AddEditDownloadClientScreen(
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Delete,
-                                contentDescription = null,
+                                contentDescription = mokoString(MR.strings.delete),
                             )
+                        }
+                    } else if (uiState.hasUnsavedDraft) {
+                        TextButton(
+                            onClick = { viewModel.reset() },
+                            enabled = !uiState.isTesting,
+                        ) {
+                            Text(text = mokoString(MR.strings.clear))
                         }
                     }
                     FilledTonalButton(
@@ -205,7 +216,11 @@ fun AddEditDownloadClientScreen(
             Modifier
                 .padding(paddingValues)
                 .fillMaxSize()
+                .imePadding()
                 .verticalScroll(rememberScrollState())
+                .wrapContentWidth(Alignment.CenterHorizontally)
+                .widthIn(max = 640.dp)
+                .fillMaxWidth()
                 .padding(horizontal = 16.dp)
                 .padding(bottom = navigationBarBottomInset() + 16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -280,8 +295,8 @@ fun AddEditDownloadClientScreen(
                     value = uiState.url,
                     onValueChange = { viewModel.updateUrl(it) },
                     modifier = Modifier.fillMaxWidth(),
-                    placeholder = mokoString(MR.strings.host_placeholder) + "${uiState.selectedType.defaultPort}",
-                    description = mokoString(MR.strings.host_description, uiState.selectedType.displayName),
+                    placeholder = mokoString(MR.strings.host_placeholder, uiState.selectedType.defaultPort),
+                    description = mokoString(MR.strings.host_description, uiState.selectedType.displayName, uiState.selectedType.defaultPort),
                     singleLine = true,
                     isError = uiState.endpointError || hasUrlConflict,
                     errorMessage =
@@ -331,7 +346,7 @@ fun AddEditDownloadClientScreen(
                             enabled = !uiState.noApiKeyRequired,
                         )
 
-                        var showPassword by remember { mutableStateOf(false) }
+                        var showPassword by rememberSaveable { mutableStateOf(false) }
                         AMOutlinedTextField(
                             value = uiState.password,
                             onValueChange = { viewModel.updatePassword(it) },
@@ -420,6 +435,13 @@ fun AddEditDownloadClientScreen(
                     onLocalNetworkUrlChanged = { viewModel.updateLocalNetworkUrl(it) },
                     onLocalNetworkSsidChanged = { viewModel.updateLocalNetworkSsid(it) },
                     onTestLocalConnection = { viewModel.testLocalConnection() },
+                )
+
+                SecurityTlsArea(
+                    tlsTrustMode = uiState.tlsTrustMode,
+                    customCaCertificate = uiState.customCaCertificate,
+                    onTlsTrustModeChanged = { viewModel.updateTlsTrustMode(it) },
+                    onCustomCaCertificateChanged = { viewModel.updateCustomCaCertificate(it) },
                 )
             }
         }

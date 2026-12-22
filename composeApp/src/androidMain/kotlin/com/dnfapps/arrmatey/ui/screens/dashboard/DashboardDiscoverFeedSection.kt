@@ -7,7 +7,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -78,8 +77,9 @@ fun DashboardDiscoverFeedSection(
 
     val categories =
         remember(sectionPreferences.visibleCategories) {
-            val visible = sectionPreferences.visibleCategories
-            if (visible.isNotEmpty()) visible else DiscoverCategory.entries
+            // The dashboard feed shows Seerr data only.
+            val visible = sectionPreferences.visibleCategories.filterNot { it.isProwlarr }
+            if (visible.isNotEmpty()) visible else DiscoverCategory.seerrEntries
         }
 
     var selectedCategory by rememberSaveable { mutableStateOf<DiscoverCategory?>(null) }
@@ -93,7 +93,6 @@ fun DashboardDiscoverFeedSection(
         CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         ),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
     ) {
         Column(
             modifier = Modifier.padding(vertical = 16.dp),
@@ -140,7 +139,11 @@ fun DashboardDiscoverFeedSection(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     userScrollEnabled = enabled,
                 ) {
-                    items(categories) { category ->
+                    items(
+                        items = categories,
+                        key = { it.name },
+                        contentType = { "discover_category_chip" },
+                    ) { category ->
                         val isSelected = activeCategory == category
                         FilterChip(
                             selected = isSelected,
@@ -165,6 +168,8 @@ fun DashboardDiscoverFeedSection(
                                         DiscoverCategory.UPCOMING_MOVIES,
                                         DiscoverCategory.UPCOMING_SERIES,
                                         -> Icons.Default.CalendarToday
+                                        DiscoverCategory.PROWLARR_MOVIES -> Icons.Default.Movie
+                                        DiscoverCategory.PROWLARR_SERIES -> Icons.Default.Tv
                                     }
                                 Icon(
                                     imageVector = icon,
@@ -232,6 +237,7 @@ fun DashboardDiscoverFeedSection(
                             items(
                                 items = itemsList,
                                 key = { item -> "${category.name}_${item.id}_${item.mediaType.name}" },
+                                contentType = { "discover_feed_poster" },
                             ) { item ->
                                 PosterItem(
                                     item = item,

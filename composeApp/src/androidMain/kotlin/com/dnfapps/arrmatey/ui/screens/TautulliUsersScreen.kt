@@ -40,7 +40,6 @@ import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -60,11 +59,12 @@ import com.dnfapps.arrmatey.tautulli.state.TautulliUserItem
 import com.dnfapps.arrmatey.tautulli.state.TautulliUsersState
 import com.dnfapps.arrmatey.tautulli.viewmodel.TautulliUsersViewModel
 import com.dnfapps.arrmatey.ui.components.ArrAppBarWithSearch
+import com.dnfapps.arrmatey.ui.components.ArrPullToRefreshBox
 import com.dnfapps.arrmatey.ui.components.ErrorView
 import com.dnfapps.arrmatey.ui.components.NoInstanceView
 import com.dnfapps.arrmatey.ui.helpers.LocalFloatingBarBottomPadding
 import com.dnfapps.arrmatey.ui.helpers.rememberRemoteImageData
-import com.dnfapps.arrmatey.ui.theme.PlexColor
+import com.dnfapps.arrmatey.ui.theme.PlexOrange
 import com.dnfapps.arrmatey.ui.theme.TautulliOrange
 import com.dnfapps.arrmatey.utils.formatWatchTimeMs
 import com.dnfapps.arrmatey.utils.mokoPlural
@@ -103,7 +103,7 @@ fun TautulliUsersScreen(
         },
         contentWindowInsets = WindowInsets.statusBars,
     ) { paddingValues ->
-        PullToRefreshBox(
+        ArrPullToRefreshBox(
             isRefreshing = isRefreshing,
             onRefresh = { viewModel.refresh() },
             modifier =
@@ -119,7 +119,7 @@ fun TautulliUsersScreen(
                         modifier = Modifier.fillMaxSize(),
                         contentAlignment = Alignment.Center,
                     ) {
-                        LoadingIndicator(modifier = Modifier.size(96.dp))
+                        LoadingIndicator()
                     }
                 }
                 is TautulliUsersState.NoInstance -> {
@@ -351,26 +351,26 @@ private fun TautulliUserCard(
                                 text = item.serverName,
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Bold,
-                                color = PlexColor,
+                                color = PlexOrange,
                             )
                         },
                         leadingIcon = {
                             Icon(
                                 imageVector = Icons.Default.Dns,
                                 contentDescription = null,
-                                tint = PlexColor,
+                                tint = PlexOrange,
                                 modifier = Modifier.size(12.dp),
                             )
                         },
                         border =
                         AssistChipDefaults.assistChipBorder(
                             enabled = true,
-                            borderColor = PlexColor.copy(alpha = 0.5f),
+                            borderColor = PlexOrange.copy(alpha = 0.5f),
                         ),
                         colors =
                         AssistChipDefaults.assistChipColors(
-                            containerColor = PlexColor.copy(alpha = 0.12f),
-                            labelColor = PlexColor,
+                            containerColor = PlexOrange.copy(alpha = 0.12f),
+                            labelColor = PlexOrange,
                         ),
                     )
 

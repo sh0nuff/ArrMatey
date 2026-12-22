@@ -1,9 +1,7 @@
 package com.dnfapps.arrmatey.ui.screens.dashboard
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -83,7 +81,6 @@ fun DashboardPendingIssuesSection(
         CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         ),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
     ) {
         Column(
             modifier = Modifier.padding(vertical = 16.dp),
@@ -123,7 +120,11 @@ fun DashboardPendingIssuesSection(
                     contentPadding = PaddingValues(horizontal = 16.dp),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    items(IssueState.entries) { filterState ->
+                    items(
+                        items = IssueState.entries,
+                        key = { it.name },
+                        contentType = { "issue_state_chip" },
+                    ) { filterState ->
                         FilterChip(
                             selected = selectedFilter == filterState,
                             onClick = { selectedFilter = filterState },
@@ -148,7 +149,11 @@ fun DashboardPendingIssuesSection(
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                         contentPadding = PaddingValues(horizontal = 16.dp),
                     ) {
-                        items(filteredIssues, key = { it.issue.id }) { item ->
+                        items(
+                            items = filteredIssues,
+                            key = { it.issue.id },
+                            contentType = { "compact_issue_card" },
+                        ) { item ->
                             CompactIssueCard(
                                 issuePackage = item,
                                 onClick = { if (enabled) onIssueClick(item) },
@@ -172,16 +177,13 @@ private fun CompactIssueCard(
     val issueType = IssueType.fromValue(issue.issueType)
 
     Card(
-        modifier =
-        Modifier
-            .width(280.dp)
-            .clickable(onClick = onClick),
+        onClick = onClick,
+        modifier = Modifier.width(280.dp),
         shape = MaterialTheme.shapes.large,
         colors =
         CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
         ),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)),
     ) {
         Column(
             modifier = Modifier.padding(12.dp),
@@ -300,7 +302,6 @@ private fun CompactIssueCard(
                         Surface(
                             shape = CircleShape,
                             color = MaterialTheme.colorScheme.surfaceContainerHighest,
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
                         ) {
                             Text(
                                 text = mokoString(issueType.label),

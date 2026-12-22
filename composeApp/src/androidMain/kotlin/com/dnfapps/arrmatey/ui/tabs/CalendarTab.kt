@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CalendarMonth
@@ -19,9 +18,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.VerticalDivider
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
-import androidx.compose.material3.windowsizeclass.WindowSizeClass
-import androidx.compose.material3.windowsizeclass.WindowWidthSizeClass
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -33,7 +29,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
-import androidx.navigation3.ui.NavDisplay
+import androidx.window.core.layout.WindowSizeClass
 import com.dnfapps.arrmatey.arr.api.model.ArrAlbum
 import com.dnfapps.arrmatey.arr.api.model.ArrMovie
 import com.dnfapps.arrmatey.arr.api.model.Audiobook
@@ -54,12 +50,13 @@ import com.dnfapps.arrmatey.shared.*
 import com.dnfapps.arrmatey.shared.MR
 import com.dnfapps.arrmatey.ui.calendar.CalendarListView
 import com.dnfapps.arrmatey.ui.calendar.CalendarMonthView
+import com.dnfapps.arrmatey.ui.components.ArrPullToRefreshBox
 import com.dnfapps.arrmatey.ui.components.navigation.BackButton
 import com.dnfapps.arrmatey.ui.components.navigation.NavigationDrawerButton
-import com.dnfapps.arrmatey.ui.components.navigation.forwardSlideTransform
+import com.dnfapps.arrmatey.ui.components.navigation.TwoPaneMasterDetailNavDisplay
 import com.dnfapps.arrmatey.ui.components.navigation.mediaNavEntries
-import com.dnfapps.arrmatey.ui.components.navigation.popSlideTransform
-import com.dnfapps.arrmatey.ui.components.navigation.predictivePopSlideTransform
+import com.dnfapps.arrmatey.ui.helpers.LocalIsInTwoPane
+import com.dnfapps.arrmatey.ui.helpers.isExpandedWidth
 import com.dnfapps.arrmatey.ui.menu.CalendarFilterMenu
 import com.dnfapps.arrmatey.ui.sheets.CalendarCardCustomizationSheet
 import com.dnfapps.arrmatey.utils.mokoString
@@ -75,13 +72,13 @@ fun CalendarTab(
     navigationManager: NavigationManager = koinInject(),
     navigation: Navigator<NavKey> = navigationManager.calendar,
 ) {
-    val isExpanded = windowSizeClass.widthSizeClass == WindowWidthSizeClass.Expanded
-    NavDisplay(
-        backStack = navigation.backStack,
-        onBack = { navigation.popBackStack() },
-        transitionSpec = { forwardSlideTransform() },
-        popTransitionSpec = { popSlideTransform() },
-        predictivePopTransitionSpec = { _ -> predictivePopSlideTransform() },
+    val isExpanded = windowSizeClass.isExpandedWidth
+
+    TwoPaneMasterDetailNavDisplay(
+        navigation = navigation,
+        isExpanded = isExpanded,
+        wideRailIsVisible = wideRailIsVisible,
+        isMasterScreen = { it is CalendarScreen.Home },
         entryProvider =
         entryProvider {
             entry<CalendarScreen.Home> {
@@ -165,6 +162,8 @@ fun CalendarHomeScreen(
     viewModel: CalendarViewModel = koinViewModel(),
     preferencesStore: PreferencesStore = koinInject(),
 ) {
+    val isInTwoPane = LocalIsInTwoPane.current
+    val useDualPane = isExpanded && !isInTwoPane
     val calendarState by viewModel.calendarState.collectAsStateWithLifecycle()
     val instances by viewModel.instances.collectAsStateWithLifecycle()
     val useColoredCalendarCards by preferencesStore.useColoredCalendarCards.collectAsStateWithLifecycle(false)
@@ -183,7 +182,7 @@ fun CalendarHomeScreen(
                     }
                 },
                 actions = {
-                    if (!isExpanded) {
+                    if (!useDualPane) {
                         IconButton(onClick = {
                             viewModel.toggleViewMode()
                         }) {
@@ -193,7 +192,13 @@ fun CalendarHomeScreen(
                                     CalendarViewMode.List -> Icons.Default.CalendarMonth
                                     CalendarViewMode.Month -> Icons.Default.CalendarViewDay
                                 },
-                                contentDescription = null,
+                                contentDescription =
+                                mokoString(
+                                    when (calendarState.filterState.viewMode) {
+                                        CalendarViewMode.List -> MR.strings.switch_to_month_view
+                                        CalendarViewMode.Month -> MR.strings.switch_to_list_view
+                                    },
+                                ),
                             )
                         }
                     }
@@ -220,17 +225,15 @@ fun CalendarHomeScreen(
             contentAlignment = Alignment.Center,
         ) {
             if (!calendarState.hasLoaded && calendarState.isLoading && calendarState.items.isEmpty()) {
-                LoadingIndicator(
-                    modifier = Modifier.size(96.dp),
-                )
+                LoadingIndicator()
             } else {
-                PullToRefreshBox(
+                ArrPullToRefreshBox(
                     modifier = Modifier.fillMaxSize(),
                     isRefreshing = calendarState.isLoading,
                     onRefresh = { viewModel.load() },
                 ) {
                     if (calendarState.hasLoaded || calendarState.items.isNotEmpty()) {
-                        if (isExpanded) {
+                        if (useDualPane) {
                             Row(modifier = Modifier.fillMaxSize()) {
                                 Box(modifier = Modifier.weight(1f)) {
                                     CalendarMonthView(

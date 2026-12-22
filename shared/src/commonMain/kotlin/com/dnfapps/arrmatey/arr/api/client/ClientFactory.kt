@@ -1,13 +1,13 @@
 package com.dnfapps.arrmatey.arr.api.client
 
+import com.dnfapps.arrmatey.arr.api.client.logging.DynamicLogger
+import com.dnfapps.arrmatey.datastore.PreferencesStore
 import com.dnfapps.arrmatey.downloadclient.model.DownloadClient
 import com.dnfapps.arrmatey.downloadclient.model.DownloadClientType
-import com.dnfapps.arrmatey.instances.model.HeaderRestrictionType
 import com.dnfapps.arrmatey.instances.model.Instance
 import com.dnfapps.arrmatey.instances.model.InstanceType
 import com.dnfapps.arrmatey.instances.model.SeerrAuthType
 import com.dnfapps.arrmatey.mediaserver.model.MediaServerIntegration
-import com.dnfapps.arrmatey.utils.getNetworkUtils
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.ClientRequestException
 import io.ktor.client.plugins.HttpRequestRetry
@@ -23,6 +23,13 @@ import io.ktor.client.request.basicAuth
 import io.ktor.client.request.header
 import io.ktor.http.HttpHeaders
 import io.ktor.serialization.kotlinx.json.json
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 
 private const val HEADER_X_API_KEY = "X-Api-Key"
@@ -32,8 +39,12 @@ fun createInstanceClient(
     instance: Instance?,
     json: Json,
     customLogger: Logger,
+    trustUserCertificates: Boolean = false,
 ) = HttpClient {
     expectSuccess = true
+    engine {
+        configureTls(instance, trustUserCertificates)
+    }
     install(ContentNegotiation) {
         json(json)
     }
@@ -58,7 +69,7 @@ fun createInstanceClient(
 
     install(Logging) {
         logger = customLogger
-        level = LogLevel.ALL
+        level = (customLogger as? DynamicLogger)?.level ?: LogLevel.HEADERS
     }
 
     install(HttpCookies) {
@@ -85,20 +96,8 @@ fun createInstanceClient(
                         header(HEADER_X_API_KEY, instance.apiKey.value)
                 }
             }
-            instance.headers.forEach { header ->
-                val shouldSend =
-                    when (header.restrictionType) {
-                        HeaderRestrictionType.Always -> true
-                        HeaderRestrictionType.RemoteOnly -> !instance.isUsingLocalNetwork()
-                        HeaderRestrictionType.SpecificSsids -> {
-                            val currentSsid = getNetworkUtils().getCurrentWifiSsid()
-                            currentSsid != null && header.restrictedSsids.contains(currentSsid)
-                        }
-                    }
-
-                if (shouldSend) {
-                    header(header.key, header.value)
-                }
+            instance.getActiveHeaders().forEach { header ->
+                header(header.key.trim(), header.value.trim())
             }
         }
     }
@@ -107,11 +106,30 @@ fun createInstanceClient(
 open class HttpClientFactory(
     private val json: Json,
     private val logger: Logger,
+    preferencesStore: PreferencesStore? = null,
 ) {
-    open fun create(instance: Instance): HttpClient = createInstanceClient(instance, json, logger)
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+    private val _trustUserCertificates = MutableStateFlow(false)
+    val trustUserCertificates: StateFlow<Boolean> = _trustUserCertificates.asStateFlow()
+
+    init {
+        preferencesStore?.let { store ->
+            scope.launch {
+                store.trustUserCertificates.collect { enabled ->
+                    _trustUserCertificates.value = enabled
+                }
+            }
+        }
+    }
+
+    open fun create(instance: Instance): HttpClient = createInstanceClient(instance, json, logger, _trustUserCertificates.value)
 
     fun createDownloadClient(downloadClient: DownloadClient): HttpClient = HttpClient {
         expectSuccess = true
+        engine {
+            configureTls(downloadClient, _trustUserCertificates.value)
+        }
         install(ContentNegotiation) {
             json(json)
         }
@@ -136,7 +154,7 @@ open class HttpClientFactory(
 
         install(Logging) {
             this.logger = logger
-            level = LogLevel.ALL
+            level = (logger as? DynamicLogger)?.level ?: LogLevel.HEADERS
         }
 
         defaultRequest {
@@ -158,28 +176,19 @@ open class HttpClientFactory(
                         header(HEADER_X_API_KEY, downloadClient.apiKey.value)
                 }
             }
-            downloadClient.headers.forEach { header ->
-                val shouldSend =
-                    when (header.restrictionType) {
-                        HeaderRestrictionType.Always -> true
-                        HeaderRestrictionType.RemoteOnly -> !downloadClient.isUsingLocalNetwork()
-                        HeaderRestrictionType.SpecificSsids -> {
-                            val currentSsid = getNetworkUtils().getCurrentWifiSsid()
-                            currentSsid != null && header.restrictedSsids.contains(currentSsid)
-                        }
-                    }
-
-                if (shouldSend) {
-                    header(header.key, header.value)
-                }
+            downloadClient.getActiveHeaders().forEach { header ->
+                header(header.key.trim(), header.value.trim())
             }
         }
     }
 
-    open fun createGeneric(): HttpClient = createInstanceClient(null, json, logger)
+    open fun createGeneric(): HttpClient = createInstanceClient(null, json, logger, _trustUserCertificates.value)
 
     open fun createMediaServerClient(integration: MediaServerIntegration): HttpClient = HttpClient {
         expectSuccess = true
+        engine {
+            configureTls(integration, _trustUserCertificates.value)
+        }
         install(ContentNegotiation) {
             json(json)
         }
@@ -189,23 +198,34 @@ open class HttpClientFactory(
         }
         install(Logging) {
             this.logger = this@HttpClientFactory.logger
-            level = LogLevel.ALL
+            level = (this@HttpClientFactory.logger as? DynamicLogger)?.level ?: LogLevel.HEADERS
         }
         defaultRequest {
-            integration.headers.forEach { header ->
-                val shouldSend =
-                    when (header.restrictionType) {
-                        HeaderRestrictionType.Always -> true
-                        HeaderRestrictionType.RemoteOnly -> !integration.isUsingLocalNetwork()
-                        HeaderRestrictionType.SpecificSsids -> {
-                            val currentSsid = getNetworkUtils().getCurrentWifiSsid()
-                            currentSsid != null && header.restrictedSsids.contains(currentSsid)
-                        }
-                    }
-                if (shouldSend) {
-                    header(header.key, header.value)
-                }
+            integration.getActiveHeaders().forEach { header ->
+                header(header.key.trim(), header.value.trim())
             }
+        }
+    }
+
+    open fun createImageClient(): HttpClient = HttpClient {
+        expectSuccess = false
+
+        install(HttpTimeout) {
+            requestTimeoutMillis = 30_000
+            connectTimeoutMillis = 30_000
+            socketTimeoutMillis = 30_000
+        }
+
+        install(HttpRequestRetry) {
+            retryOnExceptionOrServerErrors(maxRetries = 2)
+            retryIf(maxRetries = 2) { _, response ->
+                response.status.value == 429 || response.status.value == 408
+            }
+            exponentialDelay(maxDelayMs = 5_000)
+        }
+
+        install(HttpCookies) {
+            storage = AcceptAllCookiesStorage()
         }
     }
 }

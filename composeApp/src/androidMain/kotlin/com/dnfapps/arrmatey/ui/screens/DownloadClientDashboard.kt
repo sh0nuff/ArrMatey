@@ -4,9 +4,11 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -32,9 +34,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
-import androidx.compose.material3.windowsizeclass.WindowSizeClass
-import androidx.compose.material3.windowsizeclass.WindowWidthSizeClass
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -44,21 +43,29 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.window.core.layout.WindowSizeClass
 import com.dnfapps.arrmatey.compose.utils.bytesAsFileSizeString
+import com.dnfapps.arrmatey.downloadclient.model.DownloadSort
 import com.dnfapps.arrmatey.downloadclient.state.DownloadClientDashboardUiState
 import com.dnfapps.arrmatey.downloadclient.viewmodel.DownloadClientDashboardViewModel
 import com.dnfapps.arrmatey.entensions.openLink
 import com.dnfapps.arrmatey.model.InfoItem
 import com.dnfapps.arrmatey.shared.*
 import com.dnfapps.arrmatey.shared.MR
+import com.dnfapps.arrmatey.ui.components.ArrPullToRefreshBox
 import com.dnfapps.arrmatey.ui.components.DiskSpaceSection
 import com.dnfapps.arrmatey.ui.components.ErrorView
 import com.dnfapps.arrmatey.ui.components.InfoArea
 import com.dnfapps.arrmatey.ui.components.UpdateCard
+import com.dnfapps.arrmatey.ui.components.downloads.CompactDownloadItem
+import com.dnfapps.arrmatey.ui.components.downloads.SpeedSparklineCanvas
 import com.dnfapps.arrmatey.ui.components.navigation.BackButton
 import com.dnfapps.arrmatey.ui.helpers.LocalFloatingBarBottomPadding
+import com.dnfapps.arrmatey.ui.helpers.isCompactWidth
 import com.dnfapps.arrmatey.utils.MokoStrings
 import com.dnfapps.arrmatey.utils.mokoString
 import com.dnfapps.arrmatey.utils.navigationBarBottomInset
@@ -77,7 +84,7 @@ fun DownloadClientDashboard(
     onNavigateToEditDownloadClient: (Long) -> Unit = {},
 ) {
     val context = LocalContext.current
-    val isCompact = windowSizeClass.widthSizeClass == WindowWidthSizeClass.Compact
+    val isCompact = windowSizeClass.isCompactWidth
 
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
 
@@ -112,12 +119,12 @@ fun DownloadClientDashboard(
                             onNavigateToEditDownloadClient(id)
                         },
                     ) {
-                        Icon(Icons.Default.Edit, null)
+                        Icon(Icons.Default.Edit, contentDescription = mokoString(MR.strings.edit))
                     }
 
                     Box {
                         IconButton(onClick = { menuExpanded = true }) {
-                            Icon(Icons.Default.MoreVert, contentDescription = null)
+                            Icon(Icons.Default.MoreVert, contentDescription = mokoString(MR.strings.more_options))
                         }
 
                         DropdownMenuPopup(
@@ -192,7 +199,7 @@ fun DownloadClientDashboard(
             )
         }
 
-        PullToRefreshBox(
+        ArrPullToRefreshBox(
             isRefreshing = isRefreshing,
             onRefresh = { viewModel.refresh() },
             modifier =
@@ -247,7 +254,6 @@ fun DownloadClientDashboard(
                             }
                         }
 
-                        // Activity & Transfer Speeds
                         val activityItems = buildList {
                             add(InfoItem(moko.getString(MR.strings.active_downloads), overview.activeDownloadsCount.toString()))
                             overview.transferInfo?.let { transfer ->
@@ -257,16 +263,56 @@ fun DownloadClientDashboard(
                         }
                         InfoArea(activityItems, title = MR.strings.activity)
 
-                        // Disk Spaces
+                        if (state.downloads.isNotEmpty()) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    text = mokoString(MR.strings.downloads_count, state.downloads.size),
+                                    style = MaterialTheme.typography.headlineSmall,
+                                )
+                                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    TextButton(onClick = { viewModel.setSort(DownloadSort.SESSION_UPLOADED) }) {
+                                        Text(
+                                            text = if (state.sort == DownloadSort.SESSION_UPLOADED) "${mokoString(MR.strings.session_uploaded)} ▼" else mokoString(MR.strings.session_uploaded),
+                                            style = MaterialTheme.typography.labelMedium,
+                                        )
+                                    }
+                                    TextButton(onClick = { viewModel.setSort(DownloadSort.SESSION_DOWNLOADED) }) {
+                                        Text(
+                                            text = if (state.sort == DownloadSort.SESSION_DOWNLOADED) "${mokoString(MR.strings.session_downloaded)} ▼" else mokoString(MR.strings.session_downloaded),
+                                            style = MaterialTheme.typography.labelMedium,
+                                        )
+                                    }
+                                }
+                            }
+
+                            state.downloads.forEach { downloadItem ->
+                                CompactDownloadItem(
+                                    item = downloadItem,
+                                    activeSort = state.sort,
+                                )
+                                val history = state.speedHistory[downloadItem.id] ?: emptyList()
+                                if (history.size >= 2) {
+                                    SpeedSparklineCanvas(
+                                        speedHistory = history,
+                                        modifier = Modifier.padding(vertical = 4.dp),
+                                    )
+                                }
+                            }
+                        }
+
                         if (overview.diskSpaces.isNotEmpty()) {
                             Text(
                                 text = mokoString(MR.strings.disk_space),
                                 style = MaterialTheme.typography.headlineSmall,
+                                modifier = Modifier.semantics { heading() },
                             )
                             DiskSpaceSection(overview.diskSpaces)
                         }
 
-                        // System Information
                         val systemItems = buildList {
                             add(InfoItem(moko.getString(MR.strings.host_endpoint), client?.url ?: ""))
                             overview.version?.let {
