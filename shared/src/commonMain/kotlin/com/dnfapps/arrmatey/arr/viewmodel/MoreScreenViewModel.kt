@@ -119,6 +119,14 @@ class MoreScreenViewModel(
                 initialValue = false,
             )
 
+    val calendarFocusYesterday =
+        preferencesStore.calendarFocusYesterday
+            .stateIn(
+                scope = viewModelScope,
+                started = SharingStarted.WhileSubscribed(5000),
+                initialValue = false,
+            )
+
     val appTheme =
         preferencesStore.appTheme
             .stateIn(
@@ -159,6 +167,14 @@ class MoreScreenViewModel(
                 initialValue = true,
             )
 
+    val swipeSensitivity =
+        preferencesStore.swipeSensitivity
+            .stateIn(
+                scope = viewModelScope,
+                started = SharingStarted.WhileSubscribed(5000),
+                initialValue = 0.60f,
+            )
+
     val smartAddSeerrAction =
         preferencesStore.smartAddSeerrAction
             .stateIn(
@@ -197,6 +213,14 @@ class MoreScreenViewModel(
                 scope = viewModelScope,
                 started = SharingStarted.WhileSubscribed(5000),
                 initialValue = true,
+            )
+
+    val trustUserCertificates =
+        preferencesStore.trustUserCertificates
+            .stateIn(
+                scope = viewModelScope,
+                started = SharingStarted.WhileSubscribed(5000),
+                initialValue = false,
             )
 
     val discoverSectionPreferences =
@@ -392,8 +416,20 @@ class MoreScreenViewModel(
         preferencesStore.toggleUseColoredCalendarCards()
     }
 
+    fun toggleTrustUserCertificates() {
+        preferencesStore.toggleTrustUserCertificates()
+    }
+
+    fun setTrustUserCertificates(value: Boolean) {
+        preferencesStore.setTrustUserCertificates(value)
+    }
+
     fun toggleStartOfWeekMonday() {
         preferencesStore.toggleStartOfWeekMonday()
+    }
+
+    fun toggleCalendarFocusYesterday() {
+        preferencesStore.toggleCalendarFocusYesterday()
     }
 
     fun setAppTheme(theme: AppTheme) {
@@ -414,6 +450,10 @@ class MoreScreenViewModel(
 
     fun toggleDualPanelSupport() {
         preferencesStore.toggleDualPanelSupport()
+    }
+
+    fun setSwipeSensitivity(value: Float) {
+        preferencesStore.setSwipeSensitivity(value)
     }
 
     fun setSmartAddSeerrAction(action: SmartAddSeerrAction) {

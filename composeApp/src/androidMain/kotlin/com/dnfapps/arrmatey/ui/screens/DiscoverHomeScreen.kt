@@ -1,7 +1,6 @@
 package com.dnfapps.arrmatey.ui.screens
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -15,7 +14,6 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.input.rememberTextFieldState
@@ -36,10 +34,10 @@ import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LoadingIndicator
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.rememberSearchBarState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -59,10 +57,13 @@ import com.dnfapps.arrmatey.discover.model.SearchResult
 import com.dnfapps.arrmatey.discover.viewmodel.DiscoverViewModel
 import com.dnfapps.arrmatey.entensions.isExpanded
 import com.dnfapps.arrmatey.instances.model.InstanceType
+import com.dnfapps.arrmatey.newest.NewestDownloadableViewModel
 import com.dnfapps.arrmatey.shared.*
 import com.dnfapps.arrmatey.shared.MR
 import com.dnfapps.arrmatey.ui.components.ArrAppBarWithSearch
+import com.dnfapps.arrmatey.ui.components.ArrPullToRefreshBox
 import com.dnfapps.arrmatey.ui.components.DiscoverSection
+import com.dnfapps.arrmatey.ui.components.NewestDownloadableRow
 import com.dnfapps.arrmatey.ui.components.NoInstanceView
 import com.dnfapps.arrmatey.ui.components.appbar.FloatingBarAction
 import com.dnfapps.arrmatey.ui.components.appbar.ProvideFloatingBarAction
@@ -73,6 +74,7 @@ import com.dnfapps.arrmatey.ui.sheets.DiscoverSectionCustomizationSheet
 import com.dnfapps.arrmatey.ui.tabs.DiscoverSearchOverlay
 import com.dnfapps.arrmatey.utils.mokoString
 import kotlinx.coroutines.launch
+import org.koin.compose.viewmodel.koinViewModel
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -81,6 +83,7 @@ fun DiscoverHomeScreen(
     wideRailIsVisible: Boolean,
     onSeeMore: (DiscoverCategory) -> Unit,
     onItemClick: (SearchResult) -> Unit,
+    newestViewModel: NewestDownloadableViewModel = koinViewModel(),
 ) {
     val isFloatingBarVisible = LocalFloatingBarVisible.current
 
@@ -97,6 +100,11 @@ fun DiscoverHomeScreen(
     val searchShowBanners by viewModel.searchShowBanners.collectAsStateWithLifecycle()
     val isInitialLoading by viewModel.isInitialLoading.collectAsStateWithLifecycle()
     val sectionPreferences by viewModel.discoverSectionPreferences.collectAsStateWithLifecycle()
+    val hasProwlarr by newestViewModel.hasProwlarr.collectAsStateWithLifecycle()
+    val newestMoviesState by newestViewModel.moviesState.collectAsStateWithLifecycle()
+    val newestTvState by newestViewModel.tvState.collectAsStateWithLifecycle()
+    val prowlarrMoviesData by viewModel.prowlarrMoviesState.collectAsStateWithLifecycle()
+    val prowlarrTvData by viewModel.prowlarrTvState.collectAsStateWithLifecycle()
 
     var showMenu by remember { mutableStateOf(false) }
     var showCustomizationSheet by remember { mutableStateOf(false) }
@@ -105,6 +113,10 @@ fun DiscoverHomeScreen(
     val searchBarState = rememberSearchBarState()
     val focusRequester = remember { FocusRequester() }
     val scope = rememberCoroutineScope()
+
+    LaunchedEffect(hasProwlarr) {
+        if (hasProwlarr) newestViewModel.ensureLoaded()
+    }
 
     LaunchedEffect(textFieldState.text) {
         viewModel.updateSearchQuery(textFieldState.text.toString())
@@ -150,7 +162,7 @@ fun DiscoverHomeScreen(
                             IconButton(onClick = { showMenu = true }) {
                                 Icon(
                                     imageVector = Icons.Default.MoreVert,
-                                    contentDescription = null,
+                                    contentDescription = mokoString(MR.strings.more_options),
                                 )
                             }
                             DropdownMenuPopup(
@@ -183,8 +195,8 @@ fun DiscoverHomeScreen(
             if (!isFloatingBarVisible) {
                 AnimatedVisibility(
                     visible = showFab,
-                    enter = scaleIn(animationSpec = tween(200)) + fadeIn(animationSpec = tween(200)),
-                    exit = scaleOut(animationSpec = tween(200)) + fadeOut(animationSpec = tween(200)),
+                    enter = scaleIn(animationSpec = MaterialTheme.motionScheme.fastSpatialSpec()) + fadeIn(animationSpec = MaterialTheme.motionScheme.fastEffectsSpec()),
+                    exit = scaleOut(animationSpec = MaterialTheme.motionScheme.fastSpatialSpec()) + fadeOut(animationSpec = MaterialTheme.motionScheme.fastEffectsSpec()),
                 ) {
                     FloatingActionButton(
                         onClick = {
@@ -212,7 +224,7 @@ fun DiscoverHomeScreen(
                 .fillMaxSize(),
             contentAlignment = Alignment.Center,
         ) {
-            if (selectedInstance == null) {
+            if (selectedInstance == null && !hasProwlarr) {
                 NoInstanceView(InstanceType.Seerr)
             } else if (searchBarState.isExpanded()) {
                 DiscoverSearchOverlay(
@@ -221,17 +233,20 @@ fun DiscoverHomeScreen(
                     onItemClick = onItemClick,
                     showBanners = searchShowBanners,
                 )
-            } else if (isInitialLoading) {
+            } else if (isInitialLoading && selectedInstance != null) {
                 Box(
                     modifier = Modifier.fillMaxSize(),
                     contentAlignment = Alignment.Center,
                 ) {
-                    LoadingIndicator(modifier = Modifier.size(96.dp))
+                    LoadingIndicator()
                 }
             } else {
-                PullToRefreshBox(
+                ArrPullToRefreshBox(
                     isRefreshing = isRefreshing,
-                    onRefresh = { viewModel.refresh() },
+                    onRefresh = {
+                        viewModel.refresh()
+                        newestViewModel.refresh()
+                    },
                     modifier = Modifier.fillMaxSize(),
                 ) {
                     val handleDiscoverItemClick: (com.dnfapps.arrmatey.seerr.api.model.DiscoverResult) -> Unit = { item ->
@@ -308,6 +323,30 @@ fun DiscoverHomeScreen(
                                         onSeeMore = { onSeeMore(DiscoverCategory.UPCOMING_SERIES) },
                                     )
                                 }
+                                DiscoverCategory.PROWLARR_MOVIES -> {
+                                    if (hasProwlarr) {
+                                        NewestDownloadableRow(
+                                            title = category.title,
+                                            icon = Icons.Default.Movie,
+                                            data = prowlarrMoviesData,
+                                            feedState = newestMoviesState,
+                                            onItemClick = handleDiscoverItemClick,
+                                            onSeeMore = { onSeeMore(DiscoverCategory.PROWLARR_MOVIES) },
+                                        )
+                                    }
+                                }
+                                DiscoverCategory.PROWLARR_SERIES -> {
+                                    if (hasProwlarr) {
+                                        NewestDownloadableRow(
+                                            title = category.title,
+                                            icon = Icons.Default.Tv,
+                                            data = prowlarrTvData,
+                                            feedState = newestTvState,
+                                            onItemClick = handleDiscoverItemClick,
+                                            onSeeMore = { onSeeMore(DiscoverCategory.PROWLARR_SERIES) },
+                                        )
+                                    }
+                                }
                             }
                         }
 
@@ -319,9 +358,14 @@ fun DiscoverHomeScreen(
     }
 
     if (showCustomizationSheet) {
+        // Without Prowlarr its rows are left out of the sheet, and kept as they were on save.
         DiscoverSectionCustomizationSheet(
-            preferences = sectionPreferences,
-            onUpdatePreferences = { viewModel.updateDiscoverSectionPreferences(it) },
+            preferences = if (hasProwlarr) sectionPreferences else sectionPreferences.withoutProwlarr(),
+            onUpdatePreferences = { updated ->
+                viewModel.updateDiscoverSectionPreferences(
+                    if (hasProwlarr) updated else updated.restoreProwlarrFrom(sectionPreferences),
+                )
+            },
             onResetPreferences = { viewModel.resetDiscoverSectionPreferences() },
             onDismissRequest = { showCustomizationSheet = false },
         )

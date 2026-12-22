@@ -39,8 +39,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -73,11 +77,23 @@ fun MediaServerMediaView(
     onItemClick: (UnifiedMediaItem) -> Unit,
     modifier: Modifier = Modifier,
     onToggleWatched: ((UnifiedMediaItem) -> Unit)? = null,
+    scrollResetKey: Any? = remember(preferences.sortBy, preferences.sortOrder) {
+        listOf(preferences.sortBy, preferences.sortOrder)
+    },
 ) {
     val listState = rememberLazyListState()
     val gridState = rememberLazyGridState()
     val coroutineScope = rememberCoroutineScope()
     val bottomPadding = LocalFloatingBarBottomPadding.current
+
+    var previousScrollResetKey by remember { mutableStateOf(scrollResetKey) }
+    LaunchedEffect(scrollResetKey) {
+        if (scrollResetKey != previousScrollResetKey) {
+            previousScrollResetKey = scrollResetKey
+            listState.scrollToItem(0)
+            gridState.scrollToItem(0)
+        }
+    }
 
     val isSortByTitle = preferences.sortBy.isTitleSort
     val alphabet = remember(preferences.sortOrder) {
@@ -134,12 +150,17 @@ fun MediaServerMediaView(
                     verticalArrangement = Arrangement.spacedBy(preferences.gridSpacing.spacing),
                     modifier = contentModifier,
                 ) {
-                    items(items, key = { it.id }) { item ->
+                    items(
+                        items = items,
+                        key = { it.id },
+                        contentType = { "media_server_poster" },
+                    ) { item ->
                         MediaServerPosterGridItem(
                             item = item,
                             preferences = preferences,
                             onClick = { onItemClick(item) },
                             onToggleWatched = onToggleWatched?.let { { it(item) } },
+                            modifier = Modifier.animateItem(),
                         )
                     }
                 }
@@ -157,7 +178,11 @@ fun MediaServerMediaView(
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                     modifier = contentModifier,
                 ) {
-                    items(items, key = { it.id }) { item ->
+                    items(
+                        items = items,
+                        key = { it.id },
+                        contentType = { "media_server_list_item" },
+                    ) { item ->
                         MediaServerListItem(
                             item = item,
                             preferences = preferences,

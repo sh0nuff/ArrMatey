@@ -94,6 +94,9 @@ class UnifiedLibraryViewModel(
     getActivityTasksUseCase: GetActivityTasksUseCase,
     private val mediaServerManager: MediaServerManager? = null,
 ) : ViewModel() {
+    private val _isRefreshing = MutableStateFlow(false)
+    val isRefreshing: StateFlow<Boolean> = _isRefreshing.asStateFlow()
+
     val searchAllInstances: StateFlow<Boolean> =
         preferencesStore.unifiedLibrarySearchAllInstances
             .stateIn(
@@ -247,12 +250,12 @@ class UnifiedLibraryViewModel(
             }
             val sort = prefs.sortBy
             val order = prefs.sortOrder
-            val comparator = when (sort) {
-                SortBy.Title -> compareBy<UnifiedMediaItem> { it.title.lowercase() }
-                SortBy.Year -> compareBy<UnifiedMediaItem> { it.year ?: 0 }
-                SortBy.Added -> compareBy<UnifiedMediaItem> { it.lastPlayedDate ?: 0L }
-                SortBy.Rating -> compareBy<UnifiedMediaItem> { it.rating ?: 0.0 }
-                else -> compareBy<UnifiedMediaItem> { it.title.lowercase() }
+            val comparator: Comparator<UnifiedMediaItem> = when (sort) {
+                SortBy.Title -> compareBy(String.CASE_INSENSITIVE_ORDER) { it.title }
+                SortBy.Year -> compareBy { it.year ?: 0 }
+                SortBy.Added -> compareBy { it.lastPlayedDate ?: 0L }
+                SortBy.Rating -> compareBy { it.rating ?: 0.0 }
+                else -> compareBy(String.CASE_INSENSITIVE_ORDER) { it.title }
             }
             if (order == SortOrder.Desc) list.sortedWith(comparator.reversed()) else list.sortedWith(comparator)
         }.stateIn(
@@ -629,9 +632,14 @@ class UnifiedLibraryViewModel(
     fun refreshInstance(instanceId: Long) {
         val repo = instanceManager.getArrRepository(instanceId) ?: return
         viewModelScope.launch {
-            repo.refreshLibrary()
-            repo.refreshAllMetadata()
-            repo.refreshStatus()
+            _isRefreshing.value = true
+            try {
+                repo.refreshLibrary()
+                repo.refreshAllMetadata()
+                repo.refreshStatus()
+            } finally {
+                _isRefreshing.value = false
+            }
         }
     }
 

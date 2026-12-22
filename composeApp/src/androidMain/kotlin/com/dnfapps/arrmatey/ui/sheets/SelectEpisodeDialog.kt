@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -106,6 +107,7 @@ fun SelectEpisodeDialog(
         Surface(
             modifier = Modifier
                 .fillMaxWidth(0.92f)
+                .widthIn(max = 560.dp)
                 .heightIn(min = 320.dp, max = 580.dp),
             shape = MaterialTheme.shapes.extraLarge,
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -176,7 +178,11 @@ fun SelectEpisodeDialog(
                             contentPadding = PaddingValues(horizontal = 2.dp),
                             modifier = Modifier.fillMaxWidth(),
                         ) {
-                            items(availableSeasons) { seasonNum ->
+                            items(
+                                items = availableSeasons,
+                                key = { it },
+                                contentType = { "season_chip" },
+                            ) { seasonNum ->
                                 val label = if (seasonNum == 0) {
                                     mokoString(MR.strings.specials)
                                 } else {
@@ -197,7 +203,11 @@ fun SelectEpisodeDialog(
                             .weight(1f),
                         verticalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
-                        items(seasonEpisodes, key = { it.id }) { ep ->
+                        items(
+                            items = seasonEpisodes,
+                            key = { it.id },
+                            contentType = { "episode_row" },
+                        ) { ep ->
                             val isSelected = selectedEpisodeIds.contains(ep.id)
                             Surface(
                                 modifier = Modifier

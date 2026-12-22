@@ -3,7 +3,6 @@ package com.dnfapps.arrmatey.ui.components
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -38,7 +37,6 @@ import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -47,8 +45,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontStyle
@@ -386,12 +384,12 @@ fun BookRow(
             onClick = {
                 onNavigateToBookRelease(book.id)
             },
-            modifier = Modifier.size(24.dp),
             enabled = book.monitored,
         ) {
             Icon(
                 imageVector = Icons.Default.Person,
-                contentDescription = null,
+                contentDescription = mokoString(MR.strings.interactive_search),
+                modifier = Modifier.size(20.dp),
             )
         }
         IconButton(
@@ -399,7 +397,6 @@ fun BookRow(
                 onAutomaticSearch(book.id)
             },
             enabled = book.monitored && !searchInProgress(book.id),
-            modifier = Modifier.size(24.dp),
         ) {
             if (searchInProgress(book.id)) {
                 CircularProgressIndicator(
@@ -409,7 +406,8 @@ fun BookRow(
             } else {
                 Icon(
                     imageVector = Icons.Default.Search,
-                    contentDescription = null,
+                    contentDescription = mokoString(MR.strings.automatic_search),
+                    modifier = Modifier.size(20.dp),
                 )
             }
         }
@@ -417,7 +415,6 @@ fun BookRow(
             onClick = {
                 onToggleMonitor(book)
             },
-            modifier = Modifier.size(24.dp),
         ) {
             Icon(
                 imageVector =
@@ -426,7 +423,8 @@ fun BookRow(
                 } else {
                     Icons.Default.BookmarkBorder
                 },
-                contentDescription = null,
+                contentDescription = mokoString(MR.strings.toggle_monitored),
+                modifier = Modifier.size(20.dp),
             )
         }
     }
@@ -453,17 +451,13 @@ private fun SeriesView(
                         books.firstOrNull { it.id == link.bookId }
                     }
                 }
-            val monitoredBooksCount by remember {
-                derivedStateOf { seriesBooks.count { it.monitored } }
-            }
-            val wholeSeriesMonitored by remember {
-                derivedStateOf { monitoredBooksCount == bookSeries.links.size }
-            }
+            val monitoredBooksCount = remember(seriesBooks) { seriesBooks.count { it.monitored } }
+            val wholeSeriesMonitored = remember(monitoredBooksCount, bookSeries) { monitoredBooksCount == bookSeries.links.size }
 
             var expanded by rememberSaveable { mutableStateOf(true) }
             val iconRotation by animateFloatAsState(
                 targetValue = if (expanded) 180f else 0f,
-                animationSpec = tween(durationMillis = 200),
+                animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
                 label = "iconRotation",
             )
             Column(
@@ -496,7 +490,7 @@ private fun SeriesView(
                         Icon(
                             imageVector = Icons.Default.ExpandCircleDown,
                             contentDescription = null,
-                            modifier = Modifier.rotate(iconRotation),
+                            modifier = Modifier.graphicsLayer { rotationZ = iconRotation },
                         )
                         Icon(
                             imageVector =

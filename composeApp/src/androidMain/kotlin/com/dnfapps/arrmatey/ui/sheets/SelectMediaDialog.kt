@@ -9,7 +9,9 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
@@ -43,6 +45,7 @@ import com.dnfapps.arrmatey.instances.model.Instance
 import com.dnfapps.arrmatey.instances.model.InstanceType
 import com.dnfapps.arrmatey.shared.MR
 import com.dnfapps.arrmatey.shared.cancel
+import com.dnfapps.arrmatey.shared.clear
 import com.dnfapps.arrmatey.shared.no_results_found
 import com.dnfapps.arrmatey.shared.search_artists
 import com.dnfapps.arrmatey.shared.search_books
@@ -95,7 +98,7 @@ fun SelectMediaDialog(
         viewModel.getMediaForInstance(
             instanceId = instanceId,
             onSuccess = { list ->
-                mediaList = list.sortedBy { it.title?.lowercase() ?: "" }
+                mediaList = list.sortedWith(compareBy(nullsLast(String.CASE_INSENSITIVE_ORDER)) { it.title })
                 isLoading = false
             },
             onError = { err ->
@@ -124,6 +127,8 @@ fun SelectMediaDialog(
         Surface(
             modifier = Modifier
                 .fillMaxWidth(0.92f)
+                .widthIn(max = 560.dp)
+                .imePadding()
                 .heightIn(min = 280.dp, max = 560.dp),
             shape = MaterialTheme.shapes.extraLarge,
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -152,7 +157,7 @@ fun SelectMediaDialog(
                     trailingIcon = {
                         if (searchQuery.isNotEmpty()) {
                             IconButton(onClick = { searchQuery = "" }) {
-                                Icon(Icons.Default.Close, contentDescription = null)
+                                Icon(Icons.Default.Close, contentDescription = mokoString(MR.strings.clear))
                             }
                         }
                     },
@@ -203,13 +208,18 @@ fun SelectMediaDialog(
                         )
                     }
                 } else {
+                    val distinctFilteredList = remember(filteredList) { filteredList.distinctBy { it.guid } }
                     LazyColumn(
                         modifier = Modifier
                             .fillMaxWidth()
                             .weight(1f),
                         verticalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
-                        items(filteredList, key = { it.guid }) { media ->
+                        items(
+                            items = distinctFilteredList,
+                            key = { it.guid },
+                            contentType = { "select_media_row" },
+                        ) { media ->
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()

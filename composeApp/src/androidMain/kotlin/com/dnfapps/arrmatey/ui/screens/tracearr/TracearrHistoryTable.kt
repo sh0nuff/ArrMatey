@@ -1,11 +1,12 @@
 package com.dnfapps.arrmatey.ui.screens.tracearr
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -29,21 +30,15 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
-import com.dnfapps.arrmatey.extensions.pxToDp
 import com.dnfapps.arrmatey.shared.*
 import com.dnfapps.arrmatey.shared.MR
 import com.dnfapps.arrmatey.tracearr.api.model.TracearrHistoryItem
@@ -51,10 +46,8 @@ import com.dnfapps.arrmatey.tracearr.api.model.TracearrMediaType
 import com.dnfapps.arrmatey.tracearr.api.model.TracearrStreamDecision
 import com.dnfapps.arrmatey.ui.helpers.rememberRemoteImageData
 import com.dnfapps.arrmatey.ui.theme.ArrOrange
-import com.dnfapps.arrmatey.ui.theme.ArrRed
+import com.dnfapps.arrmatey.ui.theme.LocalArrSemanticColors
 import com.dnfapps.arrmatey.ui.theme.TracearrBlue
-import com.dnfapps.arrmatey.ui.theme.TracearrDarkBlue
-import com.dnfapps.arrmatey.ui.theme.TracearrLightBlue
 import com.dnfapps.arrmatey.ui.theme.getTracearrServerColor
 import com.dnfapps.arrmatey.utils.format
 import com.dnfapps.arrmatey.utils.mokoString
@@ -99,14 +92,9 @@ fun TracearrHistoryTableRow(
     val isAbandoned = !isWatched && percent < 10f
     val isSampled = !isWatched && !isAbandoned
 
-    var rowHeight by remember { mutableIntStateOf(0) }
-
     Card(
         onClick = onClick,
-        modifier =
-        modifier
-            .fillMaxWidth()
-            .onGloballyPositioned { rowHeight = it.size.height },
+        modifier = modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.medium,
         colors =
         CardDefaults.cardColors(
@@ -114,14 +102,16 @@ fun TracearrHistoryTableRow(
         ),
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(IntrinsicSize.Min),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(
                 modifier =
                 Modifier
                     .width(4.dp)
-                    .height(rowHeight.pxToDp())
+                    .fillMaxHeight()
                     .background(edgeColor),
             )
 
@@ -346,19 +336,19 @@ fun TracearrHistoryTableRow(
                         item.isTranscode == true ||
                             item.videoDecision == TracearrStreamDecision.Transcode ||
                             item.audioDecision == TracearrStreamDecision.Transcode
-                    val isDark = isSystemInDarkTheme()
+                    val semanticColors = LocalArrSemanticColors.current
                     val (chipColor, textColor, icon, label) =
                         if (isTranscoding) {
                             Quadruple(
-                                Color(0xFFF59E0B).copy(alpha = if (isDark) 0.25f else 0.15f),
-                                if (isDark) Color(0xFFFBBF24) else Color(0xFFB45309),
+                                semanticColors.warningContainer,
+                                semanticColors.onWarningContainer,
                                 Icons.Default.Bolt,
                                 mokoString(MR.strings.transcode),
                             )
                         } else {
                             Quadruple(
-                                Color(0xFF4CAF50).copy(alpha = if (isDark) 0.25f else 0.15f),
-                                if (isDark) Color(0xFF81C784) else Color(0xFF2E7D32),
+                                semanticColors.successContainer,
+                                semanticColors.onSuccessContainer,
                                 Icons.Default.PlayArrow,
                                 mokoString(MR.strings.direct_play),
                             )
@@ -420,32 +410,32 @@ private fun TableStatusChip(
     isSampled: Boolean,
     isAbandoned: Boolean,
 ) {
-    val isDark = isSystemInDarkTheme()
+    val semanticColors = LocalArrSemanticColors.current
     val (label, containerColor, contentColor) =
         when {
             isWatched ->
                 Triple(
                     mokoString(MR.strings.watched),
-                    Color(0xFF4CAF50).copy(alpha = if (isDark) 0.25f else 0.15f),
-                    if (isDark) Color(0xFF81C784) else Color(0xFF2E7D32),
+                    semanticColors.successContainer,
+                    semanticColors.onSuccessContainer,
                 )
             isSampled ->
                 Triple(
                     mokoString(MR.strings.sampled),
-                    Color(0xFFF59E0B).copy(alpha = if (isDark) 0.25f else 0.15f),
-                    if (isDark) Color(0xFFFBBF24) else Color(0xFFB45309),
+                    semanticColors.warningContainer,
+                    semanticColors.onWarningContainer,
                 )
             isAbandoned ->
                 Triple(
                     mokoString(MR.strings.abandoned),
-                    ArrRed.copy(alpha = if (isDark) 0.25f else 0.15f),
-                    if (isDark) Color(0xFFEF5350) else Color(0xFFC62828),
+                    MaterialTheme.colorScheme.errorContainer,
+                    MaterialTheme.colorScheme.onErrorContainer,
                 )
             else ->
                 Triple(
                     mokoString(MR.strings.unknown),
-                    TracearrBlue.copy(alpha = if (isDark) 0.25f else 0.15f),
-                    if (isDark) TracearrLightBlue else TracearrDarkBlue,
+                    semanticColors.infoContainer,
+                    semanticColors.onInfoContainer,
                 )
         }
 

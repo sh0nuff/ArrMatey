@@ -24,11 +24,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -42,6 +42,7 @@ import com.dnfapps.arrmatey.monitoring.state.MonitoringHistoryState
 import com.dnfapps.arrmatey.monitoring.viewmodel.MonitoringHistoryViewModel
 import com.dnfapps.arrmatey.navigation.navigationManager
 import com.dnfapps.arrmatey.shared.*
+import com.dnfapps.arrmatey.ui.components.ArrPullToRefreshBox
 import com.dnfapps.arrmatey.ui.components.ErrorView
 import com.dnfapps.arrmatey.ui.components.InstancePicker
 import com.dnfapps.arrmatey.ui.components.NoMonitoringInstanceView
@@ -108,7 +109,7 @@ fun MonitoringHistoryScreen(
         },
         contentWindowInsets = WindowInsets.statusBars,
     ) { paddingValues ->
-        PullToRefreshBox(
+        ArrPullToRefreshBox(
             isRefreshing = isRefreshing,
             onRefresh = { viewModel.refresh() },
             modifier =
@@ -124,7 +125,7 @@ fun MonitoringHistoryScreen(
                         modifier = Modifier.fillMaxSize(),
                         contentAlignment = Alignment.Center,
                     ) {
-                        LoadingIndicator(modifier = Modifier.size(96.dp))
+                        LoadingIndicator()
                     }
                 }
                 is MonitoringHistoryState.NoInstance -> {
@@ -150,19 +151,19 @@ fun MonitoringHistoryScreen(
                 is MonitoringHistoryState.Success -> {
                     val listState = rememberLazyListState()
 
-                    LaunchedEffect(listState) {
-                        snapshotFlow {
-                            listState.layoutInfo.visibleItemsInfo
-                                .lastOrNull()
-                                ?.index
-                        }.collect { lastVisibleIndex ->
-                            if (lastVisibleIndex != null &&
+                    val shouldLoadMore by remember(listState, currentState.items.size, currentState.hasMore, currentState.isLoadingMore) {
+                        derivedStateOf {
+                            val lastVisibleIndex = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index
+                            lastVisibleIndex != null &&
                                 lastVisibleIndex >= currentState.items.size - 3 &&
                                 currentState.hasMore &&
                                 !currentState.isLoadingMore
-                            ) {
-                                viewModel.loadMore()
-                            }
+                        }
+                    }
+
+                    LaunchedEffect(shouldLoadMore) {
+                        if (shouldLoadMore) {
+                            viewModel.loadMore()
                         }
                     }
 

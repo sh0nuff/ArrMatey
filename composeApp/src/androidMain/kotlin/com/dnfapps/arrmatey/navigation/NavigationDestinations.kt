@@ -99,6 +99,10 @@ sealed interface MediaScreen : NavKey {
     data class TracearrUser(
         val userRef: String,
     ) : MediaScreen
+
+    data class ManualImport(
+        val initialInstanceId: Long? = null,
+    ) : MediaScreen
 }
 
 sealed interface ArrScreen : NavKey {
@@ -146,6 +150,8 @@ sealed interface SettingsScreen : NavKey {
 
     data object Services : SettingsScreen
 
+    data object NetworkSecurity : SettingsScreen
+
     data object UserInterface : SettingsScreen
 
     data object Integrations : SettingsScreen
@@ -177,6 +183,14 @@ sealed interface SettingsScreen : NavKey {
     data class EditWolDevice(
         val id: Long,
     ) : SettingsScreen
+
+    data class ConfigureMediaServer(
+        val serverType: MediaServerType,
+    ) : SettingsScreen
+
+    data class ManualImport(
+        val initialInstanceId: Long? = null,
+    ) : SettingsScreen
 }
 
 sealed interface DashboardScreen : NavKey {
@@ -194,7 +208,15 @@ sealed interface DashboardScreen : NavKey {
 
     data object Prowlarr : DashboardScreen
 
+    data object ProwlarrIndexers : DashboardScreen
+
     data object Bazarr : DashboardScreen
+}
+
+sealed interface ProwlarrScreen : NavKey {
+    data object Home : ProwlarrScreen
+
+    data object Indexers : ProwlarrScreen
 }
 
 sealed interface BazarrScreen : NavKey {
@@ -226,4 +248,13 @@ sealed interface TracearrScreen : NavKey {
 
 sealed interface MediaServerLibraryScreen : NavKey {
     data object Library : MediaServerLibraryScreen
+}
+
+sealed interface DownloadsScreen : NavKey {
+    data object List : DownloadsScreen
+
+    data class Details(
+        val clientId: Long,
+        val itemId: String,
+    ) : DownloadsScreen
 }

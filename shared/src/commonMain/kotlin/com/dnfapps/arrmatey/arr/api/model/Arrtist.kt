@@ -33,7 +33,7 @@ data class Arrtist(
     override val folder: String? = null,
     override val genres: List<String> = emptyList(),
     override val tags: List<Int> = emptyList(),
-    override val ratings: LidarrRatings,
+    override val ratings: LidarrRatings = LidarrRatings(),
     override val statistics: LidarrStatistics? = null,
     @Contextual override val added: Instant? = null,
     override val status: MediaStatus,
@@ -52,7 +52,13 @@ data class Arrtist(
 ) : ArrMedia,
     HasArrImages<Arrtist>,
     InstanceTypeIdentifiable {
-    override val guid: Long get() = id ?: (tadbId + 100_000)
+    override val guid: Long
+        get() = id
+            ?: tadbId.takeIf { it > 0 }?.plus(100_000)
+            ?: discogsId.takeIf { it > 0 }?.plus(200_000)
+            ?: mbId?.hashCode()?.toLong()?.let { (it and 0x7FFFFFFF) + 300_000 }
+            ?: (titleSlug ?: cleanTitle ?: title)?.hashCode()?.toLong()?.let { (it and 0x7FFFFFFF) + 400_000 }
+            ?: 100_000L
 
     override val isMissing: Boolean
         get() = statistics?.let { it.trackFileCount < it.totalTrackCount } ?: false
@@ -121,5 +127,8 @@ data class Arrtist(
         currentRootFolderPath: String?,
     ): ArrMedia = copy(rootFolderPath = rootFolderPath)
 
-    override fun withLocalImages(instance: Instance): Arrtist = copy(images = images.map { it.rebuildWithLocalUrls(instance) })
+    override fun withLocalImages(
+        instance: Instance,
+        apiBase: String?,
+    ): Arrtist = copy(images = images.map { it.rebuildWithLocalUrls(instance, apiBase) })
 }

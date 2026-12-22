@@ -58,8 +58,8 @@ android {
             libs.versions.android.targetSdk
                 .get()
                 .toInt()
-        versionCode = 39
-        versionName = "1.0.2"
+        versionCode = 44
+        versionName = "1.2.3"
     }
     packaging {
         resources {
@@ -133,7 +133,6 @@ dependencies {
 
     implementation(compose.runtime)
     implementation(compose.foundation)
-    implementation(compose.material3)
     implementation(compose.materialIconsExtended)
     implementation(compose.ui)
     implementation(compose.components.resources)
@@ -161,11 +160,9 @@ dependencies {
     implementation(libs.androidx.compose.adaptive.navigation.suite)
     implementation(libs.androidx.adaptive)
     implementation(libs.androidx.adaptive.layout)
-    implementation(libs.androidx.compose.window.size)
     implementation(libs.androidx.browser)
     implementation(libs.aboutlibraries.compose)
     implementation(libs.compose.markdown)
-    implementation(libs.flexible.bottomsheet)
 
     implementation(libs.kmp.logger)
     implementation(libs.androidx.lifecycle.viewmodelCompose)
@@ -179,6 +176,12 @@ dependencies {
     implementation(libs.aboutlibraries)
 
     implementation(libs.vico.compose.m3)
+
+    implementation(libs.zxing.core)
+    implementation(libs.androidx.camera.core)
+    implementation(libs.androidx.camera.camera2)
+    implementation(libs.androidx.camera.lifecycle)
+    implementation(libs.androidx.camera.view)
 
     debugImplementation(compose.uiTooling)
 

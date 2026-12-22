@@ -77,9 +77,7 @@ open class BaseNavigator<T : NavKey>(
 
     override fun popToRoot() {
         if (backStack.size > 1) {
-            val root = backStack.first()
-            backStack.clear()
-            backStack.add(root)
+            backStack.removeRange(1, backStack.size)
         }
     }
 }
@@ -112,9 +110,13 @@ class DashboardTabNavigator : BaseNavigator<NavKey>(DashboardScreen.Main)
 
 class BazarrTabNavigator : BaseNavigator<BazarrScreen>(BazarrScreen.Library)
 
+class ProwlarrTabNavigator : BaseNavigator<NavKey>(ProwlarrScreen.Home)
+
 class TracearrTabNavigator : BaseNavigator<NavKey>(TracearrScreen.Main)
 
 class MediaServerLibraryTabNavigator : BaseNavigator<NavKey>(MediaServerLibraryScreen.Library)
+
+class DownloadsTabNavigator : BaseNavigator<DownloadsScreen>(DownloadsScreen.List)
 
 /**
  * Shared media navigation extensions.
@@ -129,6 +131,8 @@ fun Navigator<*>.toComicReleases(
     isVolume: Boolean,
     instanceId: Long? = null,
 ) = nav().navigateTo(MediaScreen.ComicReleases(mediaId, isVolume, instanceId))
+
+fun Navigator<*>.toManualImport(initialInstanceId: Long? = null) = nav().navigateTo(MediaScreen.ManualImport(initialInstanceId))
 
 fun Navigator<*>.toHome() = nav().navigateTo(SeerrScreen.Home)
 
@@ -217,7 +221,11 @@ fun Navigator<*>.toMediaDetails(
     media: ArrMedia,
     type: InstanceType? = null,
     instanceId: Long? = null,
+    clearBackStack: Boolean = false,
 ) {
+    if (clearBackStack) {
+        popToRoot()
+    }
     val tmdbId =
         when (media) {
             is ArrMovie -> media.tmdbId.takeIf { it > 0 }
@@ -265,6 +273,7 @@ fun Navigator<*>.navigateToMediaServerItem(
     item: UnifiedMediaItem,
     scope: CoroutineScope,
     resolveEpisodeUseCase: ResolveSonarrEpisodeUseCase,
+    clearBackStack: Boolean = false,
 ) {
     if (item.type == MediaType.EPISODE) {
         if (isResolvingMediaServerItem) return
@@ -272,6 +281,9 @@ fun Navigator<*>.navigateToMediaServerItem(
         scope.launch {
             try {
                 val match = resolveEpisodeUseCase(item)
+                if (clearBackStack) {
+                    popToRoot()
+                }
                 if (match != null) {
                     toDetails(
                         id = match.series.id,
@@ -296,6 +308,9 @@ fun Navigator<*>.navigateToMediaServerItem(
             }
         }
     } else {
+        if (clearBackStack) {
+            popToRoot()
+        }
         toMediaDetails(item)
     }
 }
@@ -455,9 +470,20 @@ fun Navigator<SettingsScreen>.toEditWolDevice(id: Long) {
 
 fun Navigator<SettingsScreen>.toServices() = navigateTo(SettingsScreen.Services)
 
+fun Navigator<SettingsScreen>.toNetworkSecurity() = navigateTo(SettingsScreen.NetworkSecurity)
+
 fun Navigator<SettingsScreen>.toUserInterface() = navigateTo(SettingsScreen.UserInterface)
 
 fun Navigator<SettingsScreen>.toIntegrations() = navigateTo(SettingsScreen.Integrations)
+
+fun Navigator<SettingsScreen>.toConfigureMediaServer(serverType: MediaServerType) {
+    if (backStack.lastOrNull() != SettingsScreen.Integrations) {
+        navigateTo(SettingsScreen.Integrations)
+    }
+    navigateTo(SettingsScreen.ConfigureMediaServer(serverType))
+}
+
+fun Navigator<SettingsScreen>.toSettingsManualImport(initialInstanceId: Long? = null) = navigateTo(SettingsScreen.ManualImport(initialInstanceId))
 
 fun Navigator<SettingsScreen>.toBackupRestore() = navigateTo(SettingsScreen.BackupRestore)
 
@@ -490,4 +516,10 @@ fun Navigator<BazarrScreen>.toDetails(
 fun Navigator<BazarrScreen>.openDetails(
     id: Long,
     type: BazarrMediaType,
-) = toDetails(id, type)
+    clearBackStack: Boolean = false,
+) {
+    if (clearBackStack) {
+        popToRoot()
+    }
+    toDetails(id, type)
+}

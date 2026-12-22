@@ -2,6 +2,7 @@ package com.dnfapps.arrmatey.mediaserver.repository
 
 import com.dnfapps.arrmatey.arr.api.client.HttpClientFactory
 import com.dnfapps.arrmatey.database.EncryptedString
+import com.dnfapps.arrmatey.discover.model.CLEAN_TITLE_REGEX
 import com.dnfapps.arrmatey.instances.model.InstanceHeader
 import com.dnfapps.arrmatey.mediaserver.client.EmbyClient
 import com.dnfapps.arrmatey.mediaserver.client.JellyfinClient
@@ -26,6 +27,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -45,11 +47,19 @@ class MediaServerManager(
     val allMediaServerItems: StateFlow<List<UnifiedMediaItem>> = _allMediaServerItems.asStateFlow()
 
     private val cachedIntegrations = mutableMapOf<MediaServerType, MediaServerIntegration>()
+    private var lastTrustUserCertificates: Boolean? = null
 
     init {
         scope.launch {
-            dao.observeAll().collect { integrations ->
-                updateRepositories(integrations)
+            combine(
+                dao.observeAll(),
+                httpClientFactory.trustUserCertificates,
+            ) { integrations, trustUserCerts ->
+                integrations to trustUserCerts
+            }.collect { (integrations, trustUserCerts) ->
+                val forceRebuild = lastTrustUserCertificates != null && lastTrustUserCertificates != trustUserCerts
+                lastTrustUserCertificates = trustUserCerts
+                updateRepositories(integrations, forceRebuild)
             }
         }
         scope.launch {
@@ -63,7 +73,10 @@ class MediaServerManager(
         }
     }
 
-    private fun updateRepositories(integrations: List<MediaServerIntegration>) {
+    private fun updateRepositories(
+        integrations: List<MediaServerIntegration>,
+        forceRebuild: Boolean = false,
+    ) {
         val current = _repositories.value.toMutableMap()
         val incomingTypes = integrations.filter { it.enabled }.mapTo(mutableSetOf()) { it.serverType }
 
@@ -74,7 +87,7 @@ class MediaServerManager(
 
         integrations.filter { it.enabled }.forEach { integration ->
             val cached = cachedIntegrations[integration.serverType]
-            if (cached == null || cached != integration) {
+            if (forceRebuild || cached == null || cached != integration) {
                 current[integration.serverType] = createRepository(integration)
                 cachedIntegrations[integration.serverType] = integration
             }
@@ -101,6 +114,11 @@ class MediaServerManager(
     }
 
     fun observeIntegrations(): Flow<List<MediaServerIntegration>> = dao.observeAll()
+
+    fun getAllIntegrations(): List<MediaServerIntegration> {
+        val cached = cachedIntegrations.values.toList()
+        return cached.ifEmpty { activeRepositories.value.map { it.integration } }
+    }
 
     fun observeIntegration(type: MediaServerType): Flow<MediaServerIntegration?> = dao.observeByType(type)
 
@@ -222,9 +240,9 @@ class MediaServerManager(
         }
 
         if (!title.isNullOrBlank()) {
-            val cleanTitle = title.replace(Regex("[^a-zA-Z0-9]"), "").lowercase()
+            val cleanTitle = title.replace(CLEAN_TITLE_REGEX, "").lowercase()
             return candidateItems.firstOrNull { item ->
-                val itemCleanTitle = item.title.replace(Regex("[^a-zA-Z0-9]"), "").lowercase()
+                val itemCleanTitle = item.title.replace(CLEAN_TITLE_REGEX, "").lowercase()
                 val titleMatches = itemCleanTitle == cleanTitle
                 val typeMatches = mediaType == null || item.type == mediaType
                 val yearMatches = year == null || item.year == null || item.year == year
@@ -250,12 +268,13 @@ class MediaServerManager(
         clientIdentifier: String,
         headers: List<InstanceHeader> = emptyList(),
     ): NetworkResult<MediaBrowserAuthResult> {
+        val effectiveClientId = clientIdentifier.ifBlank { "arrmatey-device-id" }
         val tempIntegration = MediaServerIntegration(
             serverType = serverType,
             label = serverType.name,
             url = baseUrl,
             token = EncryptedString(""),
-            clientIdentifier = clientIdentifier,
+            clientIdentifier = effectiveClientId,
             headers = headers,
         )
         val httpClient = httpClientFactory.createMediaServerClient(tempIntegration)

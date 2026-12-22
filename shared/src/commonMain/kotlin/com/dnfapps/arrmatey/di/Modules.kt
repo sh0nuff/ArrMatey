@@ -2,6 +2,7 @@ package com.dnfapps.arrmatey.di
 
 import com.dnfapps.arrmatey.arr.api.client.GenericClient
 import com.dnfapps.arrmatey.arr.api.client.HttpClientFactory
+import com.dnfapps.arrmatey.arr.api.client.ListenarrInstantSerializer
 import com.dnfapps.arrmatey.arr.api.client.logging.DynamicLogger
 import com.dnfapps.arrmatey.arr.api.model.ArrMedia
 import com.dnfapps.arrmatey.arr.api.model.ArrSeries
@@ -98,26 +99,33 @@ import com.dnfapps.arrmatey.datastore.PreferencesStore
 import com.dnfapps.arrmatey.discover.usecase.GlobalSearchUseCase
 import com.dnfapps.arrmatey.discover.viewmodel.DiscoverViewModel
 import com.dnfapps.arrmatey.discover.viewmodel.UnifiedSearchViewModel
+import com.dnfapps.arrmatey.downloadclient.model.DownloadItem
 import com.dnfapps.arrmatey.downloadclient.repository.DownloadClientManager
 import com.dnfapps.arrmatey.downloadclient.repository.DownloadClientRepository
 import com.dnfapps.arrmatey.downloadclient.service.DownloadQueueService
+import com.dnfapps.arrmatey.downloadclient.usecase.AddDownloadUseCase
 import com.dnfapps.arrmatey.downloadclient.usecase.CreateDownloadClientUseCase
 import com.dnfapps.arrmatey.downloadclient.usecase.DeleteDownloadClientUseCase
 import com.dnfapps.arrmatey.downloadclient.usecase.DeleteDownloadUseCase
+import com.dnfapps.arrmatey.downloadclient.usecase.ForceStartDownloadUseCase
 import com.dnfapps.arrmatey.downloadclient.usecase.GetDownloadClientByIdUseCase
 import com.dnfapps.arrmatey.downloadclient.usecase.ObserveDownloadClientsUseCase
 import com.dnfapps.arrmatey.downloadclient.usecase.ObserveDownloadQueueUseCase
 import com.dnfapps.arrmatey.downloadclient.usecase.ObserveSelectedDownloadClientsUseCase
 import com.dnfapps.arrmatey.downloadclient.usecase.PauseDownloadUseCase
+import com.dnfapps.arrmatey.downloadclient.usecase.ReannounceDownloadUseCase
+import com.dnfapps.arrmatey.downloadclient.usecase.RecheckDownloadUseCase
 import com.dnfapps.arrmatey.downloadclient.usecase.RefreshDownloadQueueUseCase
 import com.dnfapps.arrmatey.downloadclient.usecase.ResumeDownloadUseCase
 import com.dnfapps.arrmatey.downloadclient.usecase.SetDownloadClientActiveUseCase
+import com.dnfapps.arrmatey.downloadclient.usecase.SetDownloadQueuePriorityUseCase
 import com.dnfapps.arrmatey.downloadclient.usecase.TestDownloadClientConnectionUseCase
 import com.dnfapps.arrmatey.downloadclient.usecase.UpdateDownloadClientPreferencesUseCase
 import com.dnfapps.arrmatey.downloadclient.usecase.UpdateDownloadClientUseCase
 import com.dnfapps.arrmatey.downloadclient.viewmodel.DownloadClientDashboardViewModel
 import com.dnfapps.arrmatey.downloadclient.viewmodel.DownloadClientSettingsViewModel
 import com.dnfapps.arrmatey.downloadclient.viewmodel.DownloadClientsViewModel
+import com.dnfapps.arrmatey.downloadclient.viewmodel.DownloadDetailsViewModel
 import com.dnfapps.arrmatey.downloadclient.viewmodel.DownloadQueueViewModel
 import com.dnfapps.arrmatey.instances.model.InstanceType
 import com.dnfapps.arrmatey.instances.repository.InstanceManager
@@ -158,6 +166,8 @@ import com.dnfapps.arrmatey.monitoring.usecase.GetPlaybackStreamsUseCase
 import com.dnfapps.arrmatey.monitoring.usecase.TerminatePlaybackStreamUseCase
 import com.dnfapps.arrmatey.monitoring.viewmodel.MonitoringHistoryViewModel
 import com.dnfapps.arrmatey.monitoring.viewmodel.MonitoringViewModel
+import com.dnfapps.arrmatey.newest.GetNewestDownloadableUseCase
+import com.dnfapps.arrmatey.newest.NewestDownloadableViewModel
 import com.dnfapps.arrmatey.notifications.NotificationCleanupUseCase
 import com.dnfapps.arrmatey.notifications.ScheduleNotificationUseCase
 import com.dnfapps.arrmatey.seerr.api.model.MediaIssuePackage
@@ -168,6 +178,7 @@ import com.dnfapps.arrmatey.seerr.usecase.CloseIssueUseCase
 import com.dnfapps.arrmatey.seerr.usecase.GetCurrentSeerrUserUseCase
 import com.dnfapps.arrmatey.seerr.usecase.GetDiscoverMoviesUseCase
 import com.dnfapps.arrmatey.seerr.usecase.GetDiscoverTvUseCase
+import com.dnfapps.arrmatey.seerr.usecase.GetGenresUseCase
 import com.dnfapps.arrmatey.seerr.usecase.GetIssueDetailsUseCase
 import com.dnfapps.arrmatey.seerr.usecase.GetIssuesUseCase
 import com.dnfapps.arrmatey.seerr.usecase.GetPersonCreditsUseCase
@@ -230,10 +241,12 @@ import dev.shivathapaa.logger.core.LoggerConfig
 import dev.shivathapaa.logger.sink.DefaultLogSink
 import io.ktor.client.plugins.logging.Logger
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.modules.SerializersModule
 import org.koin.core.module.Module
 import org.koin.core.module.dsl.viewModel
 import org.koin.core.module.dsl.viewModelOf
 import org.koin.dsl.module
+import kotlin.time.Instant
 import dev.shivathapaa.logger.api.Logger as FLogger
 
 val logging =
@@ -274,12 +287,15 @@ val networkModule =
                 // (e.g. Bazarr's language fields, which can be null for unrecognised codes) return
                 // null for properties our models treat as non-null with a default.
                 coerceInputValues = true
+                serializersModule = SerializersModule {
+                    contextual(Instant::class, ListenarrInstantSerializer)
+                }
             }
         }
 
         single<Logger> { DynamicLogger(get(), get()) }
 
-        single { HttpClientFactory(get(), get()) }
+        single { HttpClientFactory(get(), get(), get()) }
         single { GenericClient(get()) }
 
         single<TransportEncryptor> { AesTransportEncryptor() }
@@ -367,6 +383,7 @@ val useCaseModule =
         factory { DeleteAlbumFilesUseCase() }
         factory { GetProwlarrIndexersUseCase(get()) }
         factory { PerformProwlarrSearchUseCase(get()) }
+        factory { GetNewestDownloadableUseCase() }
         factory { GrabProwlarrReleaseUseCase(get()) }
         factory { UpdateCalendarFilterPreferenceUseCase(get()) }
         factory { GetSeerrInstanceRepositoryUseCase(get()) }
@@ -394,6 +411,7 @@ val useCaseModule =
         factory { GetDiscoverTvUseCase() }
         factory { GetUpcomingMoviesUseCase() }
         factory { GetUpcomingTvUseCase() }
+        factory { GetGenresUseCase() }
         factory { GetRecommendationsUseCase() }
         factory { GetSimilarUseCase() }
         factory { SearchSeerrUseCase() }
@@ -416,6 +434,11 @@ val useCaseModule =
         factory { ObserveDownloadQueueUseCase(get()) }
         factory { PauseDownloadUseCase(get(), get()) }
         factory { ResumeDownloadUseCase(get(), get()) }
+        factory { ForceStartDownloadUseCase(get(), get()) }
+        factory { RecheckDownloadUseCase(get(), get()) }
+        factory { ReannounceDownloadUseCase(get(), get()) }
+        factory { SetDownloadQueuePriorityUseCase(get(), get()) }
+        factory { AddDownloadUseCase(get(), get()) }
         factory { DeleteDownloadUseCase(get(), get()) }
         factory { TestDownloadClientConnectionUseCase(get()) }
         factory { CreateDownloadClientUseCase(get()) }
@@ -457,7 +480,7 @@ val useCaseModule =
         factory { PerformBazarrAutomaticSearchUseCase() }
         factory { DownloadBazarrSubtitleToDeviceUseCase(get(), get(), get()) }
         factory { CredentialMigrationUseCase(get(), get(), get()) }
-        factory { ExportDataUseCase(get(), get(), get(), get(), get(), get(), get(), getOrNull()) }
+        factory { ExportDataUseCase(get(), get(), get(), get(), get(), get(), getOrNull()) }
         factory { ImportDataUseCase(get(), get(), get(), get(), get(), get(), get(), getOrNull()) }
         factory { GetInstancePresencesUseCase() }
         factory { UpdateAllPreferencesUseCase(get(), get(), getOrNull()) }
@@ -474,6 +497,7 @@ val viewModelModule =
                 getDiscoverTvUseCase = get(),
                 getUpcomingMoviesUseCase = get(),
                 getUpcomingTvUseCase = get(),
+                getGenresUseCase = get(),
                 globalSearchUseCase = get(),
                 preferencesStore = get(),
                 mediaServerManager = getOrNull(),
@@ -618,7 +642,11 @@ val viewModelModule =
         }
         viewModelOf(::ProwlarrIndexersViewModel)
         viewModelOf(::ProwlarrSearchViewModel)
+        viewModelOf(::NewestDownloadableViewModel)
         viewModelOf(::DownloadQueueViewModel)
+        viewModel { (item: DownloadItem) ->
+            DownloadDetailsViewModel(item, get())
+        }
         viewModel { (clientId: Long?) ->
             DownloadClientSettingsViewModel(clientId, get(), get(), get(), get(), get(), get())
         }

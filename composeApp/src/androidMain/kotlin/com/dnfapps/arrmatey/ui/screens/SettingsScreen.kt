@@ -11,8 +11,9 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -20,6 +21,7 @@ import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Restore
+import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.WifiOff
 import androidx.compose.material3.AlertDialog
@@ -84,6 +86,7 @@ fun SettingsScreen(
     viewModel: MoreScreenViewModel = koinViewModel(),
     moko: MokoStrings = koinInject(),
     onNavigateToServices: () -> Unit = {},
+    onNavigateToNetworkSecurity: () -> Unit = {},
     onNavigateToUserInterface: () -> Unit = {},
     onNavigateToIntegrations: () -> Unit = {},
     onNavigateToBackupRestore: () -> Unit = {},
@@ -118,6 +121,9 @@ fun SettingsScreen(
                 .padding(paddingValues)
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
+                .wrapContentWidth(Alignment.CenterHorizontally)
+                .widthIn(max = 720.dp)
+                .fillMaxWidth()
                 .padding(horizontal = 24.dp)
                 .padding(
                     bottom =
@@ -164,9 +170,8 @@ fun SettingsScreen(
                             )
                             IconButton(
                                 onClick = { viewModel.dismissLocalNetworkPermissionInfo() },
-                                modifier = Modifier.size(24.dp),
                             ) {
-                                Icon(Icons.Default.Close, null)
+                                Icon(Icons.Default.Close, contentDescription = mokoString(MR.strings.dismiss))
                             }
                         }
                         Text(
@@ -202,6 +207,15 @@ fun SettingsScreen(
                         title = mokoString(MR.strings.services),
                         subtitle = mokoString(MR.strings.services_description),
                         onClick = onNavigateToServices,
+                        trailingContent = {
+                            Icon(Icons.Default.ChevronRight, null)
+                        },
+                    ),
+                    SettingItem(
+                        icon = IconSource.Vector(Icons.Default.Security),
+                        title = mokoString(MR.strings.network_security),
+                        subtitle = mokoString(MR.strings.network_security_description),
+                        onClick = onNavigateToNetworkSecurity,
                         trailingContent = {
                             Icon(Icons.Default.ChevronRight, null)
                         },

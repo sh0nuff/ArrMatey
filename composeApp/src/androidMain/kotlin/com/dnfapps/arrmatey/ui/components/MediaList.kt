@@ -37,11 +37,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
@@ -106,6 +104,11 @@ fun <T : ArrMedia> MediaList(
     tags: List<Tag> = emptyList(),
 ) {
     val bottomPadding = LocalFloatingBarBottomPadding.current
+    val isInSelectionMode by multiSelectState.isInSelectionMode.collectAsStateWithLifecycle()
+    val isSelectionModeAvailable by multiSelectState.isSelectionModeAvailable.collectAsStateWithLifecycle()
+    val selectedItems by multiSelectState.selectedItems.collectAsStateWithLifecycle()
+
+    val distinctItems = remember(items) { items.distinctBy { it.guid } }
 
     LazyColumn(
         state = lazyListState,
@@ -121,10 +124,12 @@ fun <T : ArrMedia> MediaList(
         ),
     ) {
         items(
-            items = items,
+            items = distinctItems,
             key = { item -> item.guid },
+            contentType = { "media_item" },
         ) { item ->
             val isActive = itemIsActive(item)
+            val isSelected = selectedItems.contains(item.guid)
             MediaItem(
                 aspectRatio = aspectRatio,
                 item = item,
@@ -136,6 +141,9 @@ fun <T : ArrMedia> MediaList(
                 posterElevation = posterElevation,
                 posterRadius = posterRadius,
                 multiSelectState = multiSelectState,
+                isInSelectionMode = isInSelectionMode,
+                isSelectionModeAvailable = isSelectionModeAvailable,
+                isSelected = isSelected,
                 qualityProfiles = qualityProfiles,
                 tags = tags,
             )
@@ -152,13 +160,8 @@ fun SearchResultList(
     includeOverview: Boolean = true,
     showBanners: Boolean = true,
 ) {
-    var wasAtTop by remember { mutableStateOf(true) }
-
-    LaunchedEffect(lazyListState) {
-        snapshotFlow { !lazyListState.canScrollBackward }
-            .collect { atTop ->
-                wasAtTop = atTop
-            }
+    val wasAtTop by remember(lazyListState) {
+        derivedStateOf { !lazyListState.canScrollBackward }
     }
 
     LaunchedEffect(items) {
@@ -168,6 +171,8 @@ fun SearchResultList(
     }
 
     val bottomPadding = LocalFloatingBarBottomPadding.current
+    val distinctItems = remember(items) { items.distinctBy { it.id } }
+
     LazyColumn(
         state = lazyListState,
         modifier = modifier,
@@ -180,7 +185,11 @@ fun SearchResultList(
             end = 18.dp,
         ),
     ) {
-        items(items, key = { it.id }) { item ->
+        items(
+            items = distinctItems,
+            key = { it.id },
+            contentType = { "search_result" },
+        ) { item ->
             SearchResultItem(
                 item = item,
                 onItemClick = onItemClick,
@@ -267,6 +276,9 @@ fun <T : ArrMedia> MediaItem(
     posterElevation: PosterElevation = PosterElevation.Medium,
     posterRadius: PosterRadius = PosterRadius.Medium,
     multiSelectState: MultiSelectState<Long> = MultiSelectState(selectionModeAvailable = false),
+    isInSelectionMode: Boolean? = null,
+    isSelectionModeAvailable: Boolean? = null,
+    isSelected: Boolean? = null,
     edgeColor: Color? = null,
     qualityProfiles: List<QualityProfile> = emptyList(),
     tags: List<Tag> = emptyList(),
@@ -274,9 +286,12 @@ fun <T : ArrMedia> MediaItem(
     mediaServerType: MediaServerType? = null,
     isSearch: Boolean = false,
 ) {
-    val isSelected = multiSelectState.isSelected(item.guid)
-    val isInSelectionMode by multiSelectState.isInSelectionMode.collectAsStateWithLifecycle()
-    val isSelectionModeAvailable by multiSelectState.isSelectionModeAvailable.collectAsStateWithLifecycle()
+    val selectionMode =
+        isInSelectionMode ?: multiSelectState.isInSelectionMode.collectAsStateWithLifecycle().value
+    val selectionModeAvailable =
+        isSelectionModeAvailable ?: multiSelectState.isSelectionModeAvailable.collectAsStateWithLifecycle().value
+    val selected =
+        isSelected ?: multiSelectState.isSelected(item.guid)
 
     val hasBanner =
         remember(showBannerBackground, bannerModel, item) {
@@ -289,14 +304,14 @@ fun <T : ArrMedia> MediaItem(
             .fillMaxWidth()
             .combinedClickable(
                 onClick = {
-                    if (isInSelectionMode) {
+                    if (selectionMode) {
                         multiSelectState.toggle(item.guid)
                     } else {
                         onItemClick(item)
                     }
                 },
                 onLongClick = {
-                    if (isSelectionModeAvailable) {
+                    if (selectionModeAvailable) {
                         multiSelectState.toggle(item.guid)
                     }
                 },
@@ -304,7 +319,7 @@ fun <T : ArrMedia> MediaItem(
         shape = MaterialTheme.shapes.medium,
         elevation = CardDefaults.cardElevation(defaultElevation = posterElevation.elevation),
         border =
-        if (isSelected) {
+        if (selected) {
             BorderStroke(2.dp, MaterialTheme.colorScheme.primary)
         } else {
             BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
@@ -402,7 +417,6 @@ fun <T : ArrMedia> MediaItem(
                                         .padding(4.dp),
                                     iconSize = 12.dp,
                                     innerPadding = 3.dp,
-                                    borderWidth = 1.dp,
                                 )
                             }
                         },
@@ -460,6 +474,7 @@ fun SeerrMediaItem(
     showBannerBackground: Boolean = true,
     bannerModel: Any? = null,
     edgeColor: Color? = null,
+    showMediaTypeLabel: Boolean = true,
 ) {
     val item = result.result
     val hasBanner =
@@ -533,7 +548,7 @@ fun SeerrMediaItem(
 
                         val releaseDate = item.releaseDate ?: item.firstAirDate
                         val year = releaseDate?.take(4)
-                        val secondLine = listOfNotNull(year, item.mediaType.name).joinToString(BULLET)
+                        val secondLine = listOfNotNull(year, item.mediaType.name.takeIf { showMediaTypeLabel }).joinToString(BULLET)
                         Text(
                             text = secondLine,
                             style = MaterialTheme.typography.bodyMedium,
@@ -632,7 +647,6 @@ fun MediaServerSearchResultItem(
                                     .padding(4.dp),
                                 iconSize = 12.dp,
                                 innerPadding = 3.dp,
-                                borderWidth = 1.dp,
                             )
                             if (item.played) {
                                 Surface(

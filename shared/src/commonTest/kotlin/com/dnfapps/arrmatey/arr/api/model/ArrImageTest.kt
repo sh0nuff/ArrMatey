@@ -23,7 +23,8 @@ class ArrImageTest {
         instance: Instance,
         url: String?,
         remoteUrl: String? = null,
-    ) = ArrImage(CoverType.Poster, url, remoteUrl).rebuildWithLocalUrls(instance).remoteUrl
+        apiBase: String? = null,
+    ) = ArrImage(CoverType.Poster, url, remoteUrl).rebuildWithLocalUrls(instance, apiBase).remoteUrl
 
     @Test
     fun testDownloadedSonarrCoverUsesApiRouteWithoutDuplicatingUrlBase() {
@@ -189,5 +190,37 @@ class ArrImageTest {
         assertEquals("https://host/bazarr/images/series/1/poster.jpg", joinInstanceUrl("https://host/Bazarr/", "/bazarr/images/series/1/poster.jpg"))
         assertEquals("https://host/sonarr/sonarr4k/x.jpg", joinInstanceUrl("https://host/sonarr", "/sonarr4k/x.jpg"))
         assertEquals("https://host:6767/images/series/1/poster.jpg", joinInstanceUrl("https://host:6767", "/images/series/1/poster.jpg"))
+    }
+
+    @Test
+    fun testSubpathWithTrailingSlashAndNestedSubpaths() {
+        val radarr = instance(InstanceType.Radarr, "https://example.com/radarr/")
+        assertEquals(
+            "https://example.com/radarr/api/v3/mediacover/10/poster.jpg?lastWrite=1",
+            rebuild(radarr, "/radarr/MediaCover/10/poster.jpg?lastWrite=1"),
+        )
+
+        val nestedSonarr = instance(InstanceType.Sonarr, "https://example.com/services/sonarr")
+        assertEquals(
+            "https://example.com/services/sonarr/api/v3/mediacover/5/poster.jpg?lastWrite=1",
+            rebuild(nestedSonarr, "/services/sonarr/MediaCover/5/poster.jpg?lastWrite=1"),
+        )
+    }
+
+    @Test
+    fun testSonarrV5ApiBaseUsesV5MediaCoverAndPreservesAcrossRebuilds() {
+        val sonarrV5 = instance(InstanceType.Sonarr, "https://host/sonarr")
+        val v5Image = ArrImage(CoverType.Poster, "/sonarr/MediaCover/82/poster.jpg?lastWrite=1", tmdbUrl)
+            .rebuildWithLocalUrls(sonarrV5, apiBase = "api/v5")
+        assertEquals("https://host/sonarr/api/v5/mediacover/82/poster.jpg?lastWrite=1", v5Image.remoteUrl)
+
+        // Calling rebuildWithLocalUrls without apiBase later must preserve api/v5 instead of downgrading to api/v3
+        assertEquals(v5Image, v5Image.rebuildWithLocalUrls(sonarrV5))
+
+        // Local URL already containing /api/v5/mediacover/ should also resolve to api/v5 without explicit apiBase
+        assertEquals(
+            "https://host/sonarr/api/v5/mediacover/82/poster.jpg?lastWrite=1",
+            rebuild(sonarrV5, "/sonarr/api/v5/mediacover/82/poster.jpg?lastWrite=1", tmdbUrl),
+        )
     }
 }

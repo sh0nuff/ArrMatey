@@ -173,11 +173,10 @@ fun InteractiveSearchScreen(
         ) {
             when (val state = releaseUiState) {
                 is ReleaseLibrary.Loading -> {
-                    LoadingIndicator(
-                        modifier = Modifier.size(96.dp),
-                    )
+                    LoadingIndicator()
                 }
                 is ReleaseLibrary.Success -> {
+                    val distinctItems = remember(state.items) { state.items.distinctBy { it.guid } }
                     LazyColumn(
                         modifier = Modifier.fillMaxSize().padding(horizontal = 18.dp),
                         verticalArrangement = Arrangement.spacedBy(18.dp),
@@ -187,7 +186,11 @@ fun InteractiveSearchScreen(
                             bottom = 12.dp + LocalFloatingBarBottomPadding.current,
                         ),
                     ) {
-                        items(state.items) { item ->
+                        items(
+                            items = distinctItems,
+                            key = { item -> item.guid },
+                            contentType = { "release_item" },
+                        ) { item ->
                             val shouldAnimate =
                                 (downloadState as? DownloadState.Loading)?.guid == item.guid
                             ReleaseItem(
